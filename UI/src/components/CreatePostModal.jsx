@@ -1,22 +1,46 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './CreatePostModal.css';
-import { Camera, Image as ImageIcon, Square, Video, X } from 'lucide-react';
+import { Camera, Image as ImageIcon, Square, Video, X, RotateCw, FlipHorizontal, Film } from 'lucide-react';
 import API from '../api/axios';
+import GifPicker from './GifPicker';
+import { processImageFile, processVideoFile } from '../utils/mediaEditor';
+
+const initialImageEdits = {
+  rotation: 0,
+  flip: false,
+  aspectRatio: 'original',
+  filter: 'none',
+  brightness: 100,
+  contrast: 100,
+};
+
+const formatDuration = (value) => {
+  const seconds = Math.max(0, Math.floor(value || 0));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+};
 
 export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
   const [file, setFile] = useState(null);
+  const [selectedGif, setSelectedGif] = useState(null);
   const [caption, setCaption] = useState('');
   const [preview, setPreview] = useState(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [gifPickerOpen, setGifPickerOpen] = useState(false);
+  const [imageEdits, setImageEdits] = useState(initialImageEdits);
+  const [videoEdits, setVideoEdits] = useState({ trimStart: 0, trimEnd: 0, duration: 0, aspectRatio: 'original', mute: false });
+  const [videoDurationReady, setVideoDurationReady] = useState(false);
+  const [processingMessage, setProcessingMessage] = useState('');
   const isOpenRef = useRef(isOpen);
   const cameraVideoRef = useRef(null);
   const streamRef = useRef(null);
   const recorderRef = useRef(null);
   const recordingChunksRef = useRef([]);
   const discardRecordingRef = useRef(false);
+  const recordingTimeoutRef = useRef(null);
+  const recordingLimitReachedRef = useRef(false);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -30,13 +54,14 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
 
   useEffect(() => {
     return () => {
-      if (preview) URL.revokeObjectURL(preview);
+      if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
     };
   }, [preview]);
 
   useEffect(() => {
     return () => {
       discardRecordingRef.current = true;
+      clearTimeout(recordingTimeoutRef.current);
       if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
@@ -60,7 +85,12 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
 
   const setSelectedMedia = (selected) => {
     setFile(selected);
+    setSelectedGif(null);
     setPreview(URL.createObjectURL(selected));
+    setImageEdits(initialImageEdits);
+    setVideoEdits({ trimStart: 0, trimEnd: 0, duration: 0, aspectRatio: 'original', mute: false });
+    setVideoDurationReady(!selected.type.startsWith('video/'));
+    setProcessingMessage('');
   };
 
   const handleMediaChange = (e) => {
@@ -71,21 +101,38 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
       const isVideo = ['video/mp4', 'video/webm'].includes(selected.type);
       const isImage = ['image/jpeg', 'image/png', 'image/webp'].includes(selected.type);
       if (!isImage && !isVideo) {
-        setFile(null);
-        setPreview(null);
+        removeSelectedMedia();
         setError('Choose a JPG, PNG, WebP, MP4, or WebM file.');
         return;
       }
       const maxSize = isVideo ? 100 : 10;
       if (selected.size > maxSize * 1024 * 1024) {
-        setFile(null);
-        setPreview(null);
+        removeSelectedMedia();
         setError(`${isVideo ? 'Video' : 'Image'} must be ${maxSize} MB or smaller.`);
         return;
       }
       setError('');
       setSelectedMedia(selected);
     }
+  };
+
+  const selectGif = (gif) => {
+    stopCamera();
+    setFile(null);
+    setSelectedGif(gif);
+    setPreview(gif.url);
+    setVideoDurationReady(false);
+    setError('');
+    setGifPickerOpen(false);
+  };
+
+  const removeSelectedMedia = () => {
+    setFile(null);
+    setSelectedGif(null);
+    setPreview(null);
+    setImageEdits(initialImageEdits);
+    setVideoEdits({ trimStart: 0, trimEnd: 0, duration: 0, aspectRatio: 'original', mute: false });
+    setVideoDurationReady(false);
   };
 
   const startCamera = async () => {
@@ -106,7 +153,9 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
       }
       streamRef.current = stream;
       setFile(null);
+      setSelectedGif(null);
       setPreview(null);
+      setVideoDurationReady(false);
       setCameraActive(true);
     } catch {
       setError('Could not access your camera or microphone. Check browser permissions and try again.');
@@ -129,10 +178,12 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
 
       recordingChunksRef.current = [];
       discardRecordingRef.current = false;
+      recordingLimitReachedRef.current = false;
       recorder.ondataavailable = (event) => {
         if (event.data.size) recordingChunksRef.current.push(event.data);
       };
       recorder.onstop = () => {
+        clearTimeout(recordingTimeoutRef.current);
         setIsRecording(false);
         if (discardRecordingRef.current) {
           discardRecordingRef.current = false;
@@ -148,16 +199,23 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
         if (recordedVideo.size > 100 * 1024 * 1024) {
           setError('Video must be 100 MB or smaller. Record a shorter clip and try again.');
         } else if (recordedVideo.size) {
-          setError('');
           setSelectedMedia(recordedVideo);
+          setError(recordingLimitReachedRef.current ? 'Recording reached the 1-minute limit and is ready to share.' : '');
         } else {
           setError('The recording was empty. Please try again.');
         }
+        recordingLimitReachedRef.current = false;
         stopCamera();
       };
       recorder.start();
       recorderRef.current = recorder;
       setIsRecording(true);
+      recordingTimeoutRef.current = setTimeout(() => {
+        if (recorderRef.current === recorder && recorder.state === 'recording') {
+          recordingLimitReachedRef.current = true;
+          recorder.stop();
+        }
+      }, 59_900);
     } catch {
       setError('Could not start recording. Please try again.');
     }
@@ -169,21 +227,53 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!file) return;
-
-    const formData = new FormData();
-    formData.append('media', file);
-    formData.append('caption', caption);
+    if (!file && !selectedGif) return;
+    if (file?.type.startsWith('video/') && !videoDurationReady) {
+      setError('Wait for the video duration to load before sharing.');
+      return;
+    }
 
     try {
       setLoading(true);
-      const { data } = await API.post('/posts', formData);
+      let data;
+      if (selectedGif) {
+        ({ data } = await API.post('/posts', {
+          mediaType: 'gif',
+          gifUrl: selectedGif.url,
+          caption,
+        }));
+      } else {
+        let uploadFile = file;
+        if (file.type.startsWith('image/')) {
+          const hasImageEdits = imageEdits.rotation || imageEdits.flip ||
+            imageEdits.aspectRatio !== 'original' || imageEdits.filter !== 'none' ||
+            imageEdits.brightness !== 100 || imageEdits.contrast !== 100;
+          if (hasImageEdits) {
+            setProcessingMessage('Applying image edits…');
+            uploadFile = await processImageFile(file, imageEdits);
+          }
+        } else {
+          const hasVideoEdits = videoEdits.trimStart > 0 ||
+            (videoEdits.duration && videoEdits.trimEnd < videoEdits.duration) ||
+            videoEdits.aspectRatio !== 'original' || videoEdits.mute;
+          if (hasVideoEdits) {
+            setProcessingMessage('Processing edited video…');
+            uploadFile = await processVideoFile(file, videoEdits);
+          }
+        }
+
+        const formData = new FormData();
+        formData.append('media', uploadFile);
+        formData.append('caption', caption);
+        ({ data } = await API.post('/posts', formData));
+      }
       onPostCreated(data);
       closeModal();
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not share this post. Please try again.');
+      setError(err.response?.data?.message || err.message || 'Could not share this post. Please try again.');
     } finally {
       setLoading(false);
+      setProcessingMessage('');
     }
   };
 
@@ -214,6 +304,10 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
               <Camera size={17} />
               <span>{cameraActive ? 'Close camera' : 'Record video'}</span>
             </button>
+            <button type="button" onClick={() => setGifPickerOpen(true)} disabled={isRecording} className="create-post__media-button">
+              <Film size={17} />
+              <span>GIF</span>
+            </button>
           </div>
 
           {cameraActive ? (
@@ -231,15 +325,57 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
               </div>
             </div>
           ) : preview ? (
-            <div className="create-post__preview">
-              {file.type.startsWith('video/') ? (
-                <video src={preview} controls playsInline className="create-post__preview-media" />
+            <div
+              className="create-post__preview"
+              style={{
+                aspectRatio: file?.type.startsWith('video/')
+                  ? (videoEdits.aspectRatio === 'original' ? undefined : videoEdits.aspectRatio.replace(':', ' / '))
+                  : imageEdits.aspectRatio === 'original' ? undefined : imageEdits.aspectRatio.replace(':', ' / '),
+              }}
+            >
+              {selectedGif ? (
+                <img src={selectedGif.url} alt={selectedGif.title} className="create-post__preview-media" />
+              ) : file?.type.startsWith('video/') ? (
+                <video
+                  src={preview}
+                  controls
+                  playsInline
+                  onLoadedMetadata={(event) => {
+                    const duration = event.currentTarget.duration;
+                    if (!Number.isFinite(duration) || duration <= 0) {
+                      setError('Could not read the video duration. Choose another video.');
+                      setVideoDurationReady(false);
+                      return;
+                    }
+                    const maxDuration = Math.min(duration, 60);
+                    setVideoEdits((current) => ({
+                      ...current,
+                      duration,
+                      trimStart: Math.min(current.trimStart, Math.max(0, maxDuration - 0.5)),
+                      trimEnd: maxDuration,
+                    }));
+                    setVideoDurationReady(true);
+                  }}
+                  onError={() => {
+                    setError('Could not read the video duration. Choose another video.');
+                    setVideoDurationReady(false);
+                  }}
+                  className="create-post__preview-media"
+                />
               ) : (
-                <img src={preview} alt="Post preview" className="create-post__preview-media" />
+                <img
+                  src={preview}
+                  alt="Post preview"
+                  className="create-post__preview-media"
+                  style={{
+                    filter: `${imageEdits.filter === 'none' ? '' : imageEdits.filter} brightness(${imageEdits.brightness}%) contrast(${imageEdits.contrast}%)`,
+                    transform: `rotate(${imageEdits.rotation}deg) scaleX(${imageEdits.flip ? -1 : 1})`,
+                  }}
+                />
               )}
               <button
                 type="button"
-                onClick={() => { setFile(null); setPreview(null); }}
+                onClick={removeSelectedMedia}
                 aria-label="Remove selected media"
                 className="create-post__remove"
               >
@@ -253,6 +389,83 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
             </div>
           )}
 
+          {file?.type.startsWith('image/') && (
+            <div className="create-post__editor-tools">
+              <div className="create-post__tool-row">
+                <button type="button" onClick={() => setImageEdits((current) => ({ ...current, rotation: (current.rotation + 90) % 360 }))}>
+                  <RotateCw size={15} /> Rotate
+                </button>
+                <button type="button" onClick={() => setImageEdits((current) => ({ ...current, flip: !current.flip }))}>
+                  <FlipHorizontal size={15} /> Flip
+                </button>
+                <label>Crop
+                  <select value={imageEdits.aspectRatio} onChange={(event) => setImageEdits((current) => ({ ...current, aspectRatio: event.target.value }))}>
+                    <option value="original">Original</option>
+                    <option value="1:1">Square</option>
+                    <option value="4:5">Portrait 4:5</option>
+                    <option value="16:9">Landscape 16:9</option>
+                    <option value="9:16">Story 9:16</option>
+                  </select>
+                </label>
+              </div>
+              <label className="create-post__tool-select">Filter
+                <select value={imageEdits.filter} onChange={(event) => setImageEdits((current) => ({ ...current, filter: event.target.value }))}>
+                  <option value="none">Original</option>
+                  <option value="saturate(1.35) contrast(1.05)">Vivid</option>
+                  <option value="sepia(0.2) saturate(1.1)">Warm</option>
+                  <option value="grayscale(1)">Mono</option>
+                </select>
+              </label>
+              <label className="create-post__range">Brightness <input type="range" min="60" max="140" value={imageEdits.brightness} onChange={(event) => setImageEdits((current) => ({ ...current, brightness: Number(event.target.value) }))} /></label>
+              <label className="create-post__range">Contrast <input type="range" min="60" max="140" value={imageEdits.contrast} onChange={(event) => setImageEdits((current) => ({ ...current, contrast: Number(event.target.value) }))} /></label>
+            </div>
+          )}
+
+          {file?.type.startsWith('video/') && videoEdits.duration > 0 && (
+            <div className="create-post__editor-tools">
+              <p className="create-post__tool-title">Edit video</p>
+              <label className="create-post__range">
+                Start {formatDuration(videoEdits.trimStart)}
+                <input
+                  type="range"
+                  min="0"
+                  max={Math.max(0, Math.min(videoEdits.trimEnd - 0.5, 59.5))}
+                  step="0.1"
+                  value={videoEdits.trimStart}
+                  onChange={(event) => setVideoEdits((current) => ({ ...current, trimStart: Number(event.target.value) }))}
+                />
+              </label>
+              <label className="create-post__range">
+                End {formatDuration(videoEdits.trimEnd)} / {formatDuration(Math.min(videoEdits.duration, 60))}
+                <input
+                  type="range"
+                  min={Math.min(videoEdits.duration, 60, videoEdits.trimStart + 0.5)}
+                  max={Math.min(videoEdits.duration, 60)}
+                  step="0.1"
+                  value={videoEdits.trimEnd}
+                  onChange={(event) => setVideoEdits((current) => ({ ...current, trimEnd: Number(event.target.value) }))}
+                />
+              </label>
+              <div className="create-post__tool-row">
+                <label>Crop
+                  <select value={videoEdits.aspectRatio} onChange={(event) => setVideoEdits((current) => ({ ...current, aspectRatio: event.target.value }))}>
+                    <option value="original">Original</option>
+                    <option value="1:1">Square</option>
+                    <option value="9:16">Portrait 9:16</option>
+                    <option value="16:9">Landscape 16:9</option>
+                  </select>
+                </label>
+                <label className="create-post__mute">
+                  <input type="checkbox" checked={videoEdits.mute} onChange={(event) => setVideoEdits((current) => ({ ...current, mute: event.target.checked }))} />
+                  Mute audio
+                </label>
+              </div>
+              <p className="create-post__tool-note">Posts and Reels are limited to 1:00. Longer clips are automatically trimmed; adjust the start and end if needed. Edited clips export as WebM in supported browsers.</p>
+            </div>
+          )}
+
+          {processingMessage && <p className="create-post__processing" role="status">{processingMessage}</p>}
+
           <textarea
             placeholder="Write a caption..."
             value={caption}
@@ -262,13 +475,14 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
 
           <button
             type="submit"
-            disabled={!file || loading}
+            disabled={(!file && !selectedGif) || loading || (file?.type.startsWith('video/') && !videoDurationReady)}
             className="create-post__submit"
           >
             {loading ? 'Sharing...' : 'Share'}
           </button>
         </form>
       </div>
+      {gifPickerOpen && <GifPicker onSelect={selectGif} onClose={() => setGifPickerOpen(false)} />}
     </div>
   );
 }

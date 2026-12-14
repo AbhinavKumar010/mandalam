@@ -1,22 +1,60 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './Profile.css';
 import { useNavigate } from 'react-router-dom';
-import { Grid, Bookmark, Menu, Settings as SettingsIcon, Bell, Shield, Users, UserRoundX, MessageCircle, Heart, Star, VolumeX } from 'lucide-react';
+import { Grid, Bookmark, Menu, Settings as SettingsIcon, Bell, Shield, Users, UserRoundX, MessageCircle, Heart, Star, VolumeX, Camera, LogOut, Megaphone } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import BottomNav from '../components/BottomNav';
 import Avatar from '../components/Avatar';
 import API from '../api/axios';
+import { resolveMediaUrl } from '../api/mediaUrl';
 import { getSavedPostIds } from '../api/savedPosts';
 
 export default function Profile() {
   const navigate = useNavigate();
   const [posts, setPosts] = useState([]);
+  const [savedPosts, setSavedPosts] = useState([]);
+  const [loadingSavedPosts, setLoadingSavedPosts] = useState(false);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [postsError, setPostsError] = useState('');
   const [savedPostIds, setSavedPostIds] = useState(getSavedPostIds);
   const [activeTab, setActiveTab] = useState('posts');
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user') || '{}'));
+  const [uploadingPicture, setUploadingPicture] = useState(false);
+  const [pictureMessage, setPictureMessage] = useState('');
+  const pictureInputRef = useRef(null);
+
+  const logOut = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    navigate('/login', { replace: true });
+  };
+
+  const handleProfilePictureChange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setPictureMessage('Choose a JPG, PNG, or WebP image up to 5 MB.');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('profilePic', file);
+    setUploadingPicture(true);
+    setPictureMessage('');
+    try {
+      const { data } = await API.patch('/auth/profile-picture', formData);
+      const updatedUser = { ...user, profilePic: data.profilePic };
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      setPictureMessage('Profile picture updated.');
+    } catch (requestError) {
+      setPictureMessage(requestError.response?.data?.message || 'Could not update your profile picture.');
+    } finally {
+      setUploadingPicture(false);
+    }
+  };
 
   useEffect(() => {
     const fetchCurrentUser = async () => {
@@ -57,12 +95,35 @@ export default function Profile() {
     };
   }, []);
 
+  useEffect(() => {
+    if (activeTab !== 'saved') return;
+
+    let active = true;
+    setLoadingSavedPosts(true);
+    API.get('/posts/saved')
+      .then(({ data }) => {
+        if (active) setSavedPosts(data);
+      })
+      .catch((err) => {
+        if (active) setPostsError(err.response?.data?.message || 'Could not load saved posts.');
+      })
+      .finally(() => {
+        if (active) setLoadingSavedPosts(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeTab, savedPostIds]);
+
   const visiblePosts = activeTab === 'saved'
-    ? posts.filter((post) => savedPostIds.includes(post._id))
+    ? savedPosts
     : userPosts;
 
   const menuItems = [
     { label: 'Settings', icon: SettingsIcon, onClick: () => navigate('/settings?section=privacy') },
+    { label: 'Promote a product', icon: Megaphone, onClick: () => navigate('/promote') },
+    { label: 'Log out', icon: LogOut, onClick: logOut },
     { label: 'Saved', icon: Bookmark, onClick: () => setActiveTab('saved') },
     { label: 'Notifications', icon: Bell, onClick: () => navigate('/notifications') },
     { label: 'Privacy', icon: Shield, onClick: () => navigate('/settings?section=privacy') },
@@ -81,7 +142,26 @@ export default function Profile() {
       <main className="profile-page__content">
         {/* Profile Header Details */}
         <header className="profile-page__header">
-          <Avatar src={user.profilePic} name={user.username} alt={user.username} className="profile-page__avatar" />
+          <div className="profile-picture-control">
+            <Avatar src={user.profilePic} name={user.username} alt={user.username} className="profile-page__avatar" />
+            <input
+              ref={pictureInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleProfilePictureChange}
+              className="profile-picture-control__input"
+              aria-label="Choose profile picture"
+            />
+            <button
+              type="button"
+              className="profile-picture-control__button"
+              onClick={() => pictureInputRef.current?.click()}
+              disabled={uploadingPicture}
+            >
+              <Camera size={14} /> {uploadingPicture ? 'Uploading…' : 'Change photo'}
+            </button>
+            {pictureMessage && <p className="profile-picture-control__message" role="status">{pictureMessage}</p>}
+          </div>
 
           <div className="profile-page__details">
             <div className="profile-page__identity">
@@ -138,7 +218,7 @@ export default function Profile() {
             <div key={post._id} className="profile-page__tile">
               {post.mediaType === 'video' || post.videoUrl ? (
                 <video
-                  src={post.mediaUrl || post.videoUrl}
+                  src={resolveMediaUrl(post.mediaUrl || post.videoUrl)}
                   muted
                   playsInline
                   preload="metadata"
@@ -146,7 +226,7 @@ export default function Profile() {
                 />
               ) : (
                 <img
-                  src={post.mediaUrl || post.imageUrl}
+                  src={resolveMediaUrl(post.mediaUrl || post.imageUrl)}
                   alt={post.caption}
                   className="profile-page__media"
                 />
@@ -154,9 +234,9 @@ export default function Profile() {
             </div>
           ))}
         </div>
-        {loadingPosts && <p className="profile-page__state">Loading posts...</p>}
-        {!loadingPosts && postsError && <p role="alert" className="profile-page__state profile-page__state--error">{postsError}</p>}
-        {!loadingPosts && !postsError && visiblePosts.length === 0 && (
+        {(loadingPosts && activeTab === 'posts') || loadingSavedPosts ? <p className="profile-page__state">Loading posts...</p> : null}
+        {!loadingPosts && !loadingSavedPosts && postsError && <p role="alert" className="profile-page__state profile-page__state--error">{postsError}</p>}
+        {!loadingPosts && !loadingSavedPosts && !postsError && visiblePosts.length === 0 && (
           <p className="profile-page__state">
             {activeTab === 'saved' ? 'Posts you save will appear here.' : 'Your posts will appear here.'}
           </p>

@@ -1,0 +1,39 @@
+.story-editor__backdrop { position: fixed; z-index: 70; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(0 0 0 / 72%); }
+.story-editor { display: grid; width: min(100%, 58rem); max-height: 94dvh; grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem); overflow: auto; border: 1px solid #e0e6df; border-radius: 1rem; background: #fff; color: #202b25; box-shadow: 0 25px 70px #0005; }
+.dark .story-editor { border-color: #333; background: #171717; color: #f5f5f5; }
+.story-editor__header { display: none; }
+.story-editor__stage { position: relative; width: min(100%, 29rem); aspect-ratio: 9 / 16; align-self: center; justify-self: center; overflow: hidden; background: #111; }
+.story-editor__stage > img:first-child { width: 100%; height: 100%; object-fit: cover; }
+.story-editor__stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.story-editor__text { position: absolute; right: 7%; bottom: 17%; left: 7%; color: #fff; font-size: clamp(1.1rem, 4vw, 2rem); font-weight: 750; text-align: center; text-shadow: 0 2px 8px #000, 1px 1px 2px #000; overflow-wrap: anywhere; pointer-events: none; }
+.story-editor__sticker { position: absolute; top: 20%; left: 50%; font-size: clamp(2.5rem, 10vw, 4rem); transform: translateX(-50%); pointer-events: none; }
+.story-editor__gif { position: absolute; top: 38%; left: 50%; width: min(60%, 14rem); max-height: 28%; object-fit: contain; transform: translateX(-50%); pointer-events: none; }
+.story-editor__draw-hint { position: absolute; top: .75rem; left: 50%; padding: .3rem .55rem; border-radius: 999px; background: #0008; color: #fff; font-size: .65rem; transform: translateX(-50%); pointer-events: none; }
+.story-editor__controls { display: grid; align-content: start; gap: .85rem; padding: 1rem; }
+.story-editor__text-input { display: flex; align-items: center; gap: .5rem; padding: .55rem .65rem; border: 1px solid #dfe7df; border-radius: .55rem; }
+.dark .story-editor__text-input { border-color: #333; }
+.story-editor__text-input input { min-width: 0; flex: 1; border: 0; background: transparent; color: inherit; outline: none; font-size: .8125rem; }
+.story-editor__tools { display: flex; flex-wrap: wrap; gap: .45rem; }
+.story-editor__tools button, .story-editor__remove-gif { display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .6rem; border: 1px solid #dfe7df; border-radius: .5rem; font-size: .75rem; }
+.dark .story-editor__tools button, .dark .story-editor__remove-gif { border-color: #333; }
+.story-editor__stickers { display: flex; flex-wrap: wrap; gap: .35rem; }
+.story-editor__stickers button { width: 2.4rem; height: 2.4rem; border-radius: .5rem; font-size: 1.25rem; }
+.story-editor__stickers button[aria-pressed="true"] { background: #e7efe8; box-shadow: inset 0 0 0 1px #76917f; }
+.dark .story-editor__stickers button[aria-pressed="true"] { background: #17241b; }
+.story-editor__music { display: grid; gap: .35rem; color: #56645a; font-size: .75rem; font-weight: 650; }
+.story-editor__music select { width: 100%; padding: .5rem .55rem; border: 1px solid #dfe7df; border-radius: .5rem; background: transparent; color: inherit; font-size: .75rem; font-weight: 400; }
+.dark .story-editor__music { color: #d7ded8; }
+.dark .story-editor__music select { border-color: #333; background: #171717; }
+.story-editor__music span { color: #748078; font-size: .65rem; font-weight: 400; }
+.story-editor__remove-gif { justify-self: start; color: #a94535; }
+.story-editor__error { color: #b42318; font-size: .75rem; }
+.story-editor__share { padding: .7rem .9rem; border-radius: .5rem; background: #244c3c; color: #fff; font-size: .8125rem; font-weight: 700; }
+.story-editor__share:disabled { opacity: .55; }
+@media (max-width: 700px) {
+  .story-editor { width: min(100%, 31rem); max-height: 94dvh; grid-template-columns: 1fr; }
+  .story-editor__header { display: flex; align-items: center; justify-content: space-between; padding: .75rem .9rem; border-bottom: 1px solid #e0e6df; }
+  .dark .story-editor__header { border-color: #333; }
+  .story-editor__header h2 { font-size: .9rem; }
+  .story-editor__stage { width: min(100%, 20rem); }
+  .story-editor__controls { gap: .65rem; padding: .8rem; }
+}

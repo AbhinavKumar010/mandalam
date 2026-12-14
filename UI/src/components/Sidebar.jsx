@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import './Sidebar.css';
-import { Home, Search, Compass, Film, MessageCircle, PlusSquare, UserRound, Bell, LogOut, X } from 'lucide-react';
+import { Home, Search, Compass, Film, MessageCircle, PlusSquare, UserRound, Bell, LogOut, X, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 export default function Sidebar({ onOpenCreateModal }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
+  const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -21,6 +22,7 @@ export default function Sidebar({ onOpenCreateModal }) {
     { name: 'Messages', icon: <MessageCircle size={24} />, path: '/messages' },
     { name: 'Notifications', icon: <Bell size={24} />, path: '/notifications' },
     { name: 'Profile', icon: <UserRound size={24} />, path: '/profile' },
+    ...(currentUser.isAdmin ? [{ name: 'Admin', icon: <ShieldCheck size={24} />, path: '/admin' }] : []),
   ];
 
   return (

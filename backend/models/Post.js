@@ -4,7 +4,7 @@ const postSchema = new mongoose.Schema(
   {
     caption: { type: String, trim: true, default: '' },
     mediaUrl: { type: String },
-    mediaType: { type: String, enum: ['image', 'video'], default: 'image' },
+    mediaType: { type: String, enum: ['image', 'video', 'gif'], default: 'image' },
     imageUrl: { type: String },
     videoUrl: { type: String },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

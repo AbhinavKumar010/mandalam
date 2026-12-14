@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import './Home.css';
 import Sidebar from '../components/Sidebar';
 import MobileHeader from '../components/MobileHeader';
@@ -9,6 +10,7 @@ import StoryTray from '../components/StoryTray';
 import API from '../api/axios';
 
 export default function Home() {
+  const location = useLocation();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -31,6 +33,15 @@ export default function Home() {
     };
     fetchPosts();
   }, [reloadKey]);
+
+  useEffect(() => {
+    const postId = new URLSearchParams(location.search).get('post');
+    if (!postId || !posts.some((post) => post._id === postId)) return;
+    document.getElementById(`post-${postId}`)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+    });
+  }, [location.search, posts]);
 
   return (
     <div className="home-page">

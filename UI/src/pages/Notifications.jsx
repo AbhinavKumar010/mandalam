@@ -6,13 +6,16 @@ import MobileHeader from '../components/MobileHeader';
 import BottomNav from '../components/BottomNav';
 import Avatar from '../components/Avatar';
 import API from '../api/axios';
+import { resolveMediaUrl } from '../api/mediaUrl';
 
 export default function Notifications() {
   const [searchParams] = useSearchParams();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [workingIds, setWorkingIds] = useState([]);
   const typeFilter = searchParams.get('type');
+  const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
 
   useEffect(() => {
     const loadNotifications = async () => {
@@ -32,6 +35,29 @@ export default function Notifications() {
 
   const visibleNotifications = notifications.filter((item) => !typeFilter || item.type === typeFilter);
 
+  const reviewFollowRequest = async (item, action) => {
+    setWorkingIds((ids) => [...ids, item._id]);
+    setError('');
+    try {
+      await API.post(`/users/${currentUser._id}/follow-requests/${item.actor._id}`, { action });
+      setNotifications((items) => items.map((notification) => notification._id === item._id
+        ? { ...notification, followRequestStatus: action === 'accept' ? 'accepted' : 'declined' }
+        : notification));
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not review follow request.');
+    } finally {
+      setWorkingIds((ids) => ids.filter((id) => id !== item._id));
+    }
+  };
+
+  const notificationText = {
+    like: 'liked your post.',
+    comment: 'commented on your post.',
+    follow: 'started following you.',
+    follow_request: 'requested to follow you.',
+    follow_accepted: 'accepted your follow request.',
+  };
+
   return (
     <div className="notifications-page">
       <MobileHeader />
@@ -44,15 +70,30 @@ export default function Notifications() {
           {!loading && !error && visibleNotifications.length === 0 && (
             <p className="notifications-page__state">No activity yet.</p>
           )}
-          {!loading && !error && visibleNotifications.map((item) => (
+          {!loading && visibleNotifications.map((item) => (
             <article key={item._id} className={`notification-item ${item.isRead ? '' : 'notification-item--unread'}`}>
               <Avatar src={item.actor?.profilePic} name={item.actor?.username} className="notification-item__avatar" />
               <p className="notification-item__text">
                 <span className="notification-item__actor">{item.actor?.username || 'A user'}</span>{' '}
-                {item.type === 'like' ? 'liked your post.' : 'commented on your post.'}
+                {notificationText[item.type] || 'interacted with you.'}
                 <span className="notification-item__date">{new Date(item.createdAt).toLocaleDateString()}</span>
               </p>
-              {item.post?.imageUrl && <img src={item.post.imageUrl} alt={item.post.caption || 'Post'} className="notification-item__post" />}
+              {(item.post?.mediaUrl || item.post?.videoUrl || item.post?.imageUrl) && (
+                <img
+                  src={resolveMediaUrl(item.post.mediaUrl || item.post.videoUrl || item.post.imageUrl)}
+                  alt={item.post.caption || 'Post'}
+                  className="notification-item__post"
+                />
+              )}
+              {item.type === 'follow_request' && item.followRequestStatus === 'pending' && (
+                <div className="notification-item__actions">
+                  <button type="button" disabled={workingIds.includes(item._id)} onClick={() => reviewFollowRequest(item, 'decline')}>Decline</button>
+                  <button type="button" disabled={workingIds.includes(item._id)} onClick={() => reviewFollowRequest(item, 'accept')}>Accept</button>
+                </div>
+              )}
+              {item.type === 'follow_request' && item.followRequestStatus !== 'pending' && (
+                <span className="notification-item__request-status">{item.followRequestStatus}</span>
+              )}
             </article>
           ))}
         </main>

@@ -1,0 +1,24 @@
+.promote-page { min-height: 100vh; background: #f5f7f4; color: #202b25; }
+.dark .promote-page { background: #000; color: #f5f5f5; }
+.promote-page__layout { display: flex; }
+.promote-page__content { width: 100%; max-width: 760px; flex: 1; margin: 0 auto; padding: 1.25rem 1rem 5rem; }
+.promote-page__back { display: inline-flex; align-items: center; gap: .5rem; margin-bottom: 1rem; color: #748078; font-size: .875rem; }
+.promote-card { padding: clamp(1.25rem, 4vw, 2rem); border: 1px solid #e0e6df; border-radius: 1rem; background: #fff; }
+.dark .promote-card { border-color: #262626; background: #121212; }
+.promote-card__heading { display: flex; align-items: center; gap: .8rem; }
+.promote-card__heading > span { display: grid; width: 2.5rem; height: 2.5rem; place-items: center; border-radius: .75rem; background: #e7efe8; color: #244c3c; }
+.dark .promote-card__heading > span { background: #17241b; color: #a4c4ae; }
+.promote-card__eyebrow { color: #748078; font-size: .625rem; font-weight: 700; letter-spacing: .12em; }
+.promote-card h1 { margin-top: .2rem; font-family: Georgia, 'Times New Roman', serif; font-size: 1.5rem; }
+.promote-card__intro { margin-top: 1rem; color: #66746b; font-size: .875rem; line-height: 1.6; }
+.promote-form { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.promote-form label { display: grid; gap: .4rem; font-size: .8125rem; font-weight: 650; }
+.promote-form input, .promote-form textarea { width: 100%; padding: .7rem .75rem; border: 1px solid #dfe7df; border-radius: .55rem; background: #fff; color: inherit; font: inherit; font-weight: 400; outline-color: #63846f; }
+.dark .promote-form input, .dark .promote-form textarea { border-color: #333; background: #171717; }
+.promote-form textarea { resize: vertical; }
+.promote-form__note { color: #748078; font-size: .75rem; line-height: 1.5; }
+.promote-form__message { color: #2f7048; font-size: .8125rem; }
+.promote-form__message--error { color: #b42318; }
+.promote-form button { justify-self: start; padding: .7rem 1rem; border-radius: .5rem; background: #244c3c; color: #fff; font-size: .8125rem; font-weight: 650; }
+.promote-form button:disabled { opacity: .55; }
+@media (min-width: 768px) { .promote-page__content { padding: 2.5rem 2rem; } }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import './Login.css';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import API from '../api/axios';
 
@@ -12,16 +12,20 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [canReactivate, setCanReactivate] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
     if (error) setError('');
+    setCanReactivate(false);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setCanReactivate(false);
     setLoading(true);
 
     try {
@@ -32,9 +36,25 @@ export default function Login() {
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data));
 
-      navigate('/');
+      navigate(data.termsAcceptanceRequired ? '/terms' : '/');
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed. Please try again.');
+      setCanReactivate(err.response?.data?.code === 'ACCOUNT_DEACTIVATED');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReactivate = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      const { data } = await API.post('/auth/reactivate', formData);
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data));
+      navigate(data.termsAcceptanceRequired ? '/terms' : '/');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not reactivate your account.');
     } finally {
       setLoading(false);
     }
@@ -51,6 +71,7 @@ export default function Login() {
           Chalchitra
         </h1>
 
+        {location.state?.message && <div className="login-page__notice" role="status">{location.state.message}</div>}
         {error && (
           <div className="login-page__error">
             {error}
@@ -99,6 +120,16 @@ export default function Login() {
             {loading ? 'Logging in...' : 'Log in'}
           </button>
         </form>
+        {canReactivate && (
+          <button
+            type="button"
+            className="login-page__reactivate"
+            onClick={handleReactivate}
+            disabled={!isFormValid || loading}
+          >
+            {loading ? 'Reactivating…' : 'Reactivate account'}
+          </button>
+        )}
 
         <div className="login-page__separator">
           <div className="login-page__separator-line"></div>

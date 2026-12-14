@@ -6,6 +6,7 @@ import Sidebar from '../components/Sidebar';
 import PostCard from '../components/PostCard';
 import BottomNav from '../components/BottomNav';
 import API from '../api/axios';
+import { resolveMediaUrl } from '../api/mediaUrl';
 
 export default function Explore() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -69,7 +70,7 @@ export default function Explore() {
             <button key={post._id} type="button" onClick={() => setSelectedPost(post)} aria-label={`Open post by ${post.user?.username || 'user'}`} className="explore-page__tile">
               {post.mediaType === 'video' || post.videoUrl ? (
                 <video
-                  src={post.mediaUrl || post.videoUrl}
+                  src={resolveMediaUrl(post.mediaUrl || post.videoUrl)}
                   muted
                   playsInline
                   preload="metadata"
@@ -77,7 +78,7 @@ export default function Explore() {
                 />
               ) : (
                 <img
-                  src={post.mediaUrl || post.imageUrl}
+                  src={resolveMediaUrl(post.mediaUrl || post.imageUrl)}
                   alt={post.caption}
                   className="explore-page__media"
                 />

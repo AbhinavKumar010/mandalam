@@ -1,7 +1,7 @@
-import { upload } from '../config/cloudinary.js';
+import { profileImageUpload, upload } from '../config/cloudinary.js';
 
-export const uploadMedia = (fieldName) => (req, res, next) => {
-  upload.single(fieldName)(req, res, (error) => {
+const handleUpload = (uploader, fieldName) => (req, res, next) => {
+  uploader.single(fieldName)(req, res, (error) => {
     if (!error) return next();
 
     console.error('Image upload failed:', error);
@@ -11,3 +11,7 @@ export const uploadMedia = (fieldName) => (req, res, next) => {
     return res.status(statusCode).json({ message: error.message || 'Media upload failed' });
   });
 };
+
+export const uploadMedia = (fieldName) => handleUpload(upload, fieldName);
+
+export const uploadProfileImage = (fieldName) => handleUpload(profileImageUpload, fieldName);

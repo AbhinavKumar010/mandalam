@@ -1,6 +1,6 @@
 import React from 'react';
 import './BottomNav.css';
-import { Home, Search, PlusSquare, Film, MessageCircle } from 'lucide-react';
+import { Home, Search, PlusSquare, Film, MessageCircle, ShieldCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import Avatar from './Avatar';
 
@@ -43,6 +43,12 @@ export default function BottomNav({ onOpenCreateModal }) {
       <Link to="/messages" aria-label="Messages" className={`bottom-nav__link ${location.pathname === '/messages' ? 'bottom-nav__link--active' : ''}`}>
         <MessageCircle size={24} />
       </Link>
+
+      {currentUser.isAdmin && (
+        <Link to="/admin" aria-label="Admin" className={`bottom-nav__link ${location.pathname === '/admin' ? 'bottom-nav__link--active' : ''}`}>
+          <ShieldCheck size={22} />
+        </Link>
+      )}
 
       <Link
         to="/profile"

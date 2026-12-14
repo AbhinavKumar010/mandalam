@@ -53,6 +53,8 @@ export const getPeople = async (req, res) => {
     const people = await User.find({
       _id: { $ne: req.user._id },
       username: { $type: 'string', $ne: '' },
+      isSuspended: { $ne: true },
+      isDeactivated: { $ne: true },
     })
       .select('_id username fullName profilePic')
       .sort({ username: 1 })

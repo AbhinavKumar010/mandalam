@@ -1,6 +1,8 @@
+import mongoose from 'mongoose';
 import Post from '../models/Post.js';
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
+import { isValidGiphyUrl } from '../utils/gifUrl.js';
 
 const notifyPostOwner = async (post, actorId, type) => {
   if (post.user.toString() === actorId.toString()) return;
@@ -11,9 +13,48 @@ const notifyPostOwner = async (post, actorId, type) => {
   }
 };
 
+const canViewPost = async (post, viewer) => {
+  const ownerId = post.user?._id || post.user;
+  if (ownerId.toString() === viewer._id.toString()) return true;
+
+  const owner = await User.findById(ownerId)
+    .select('isPrivate followers blockedUsers isSuspended isDeactivated');
+  if (!owner || owner.isSuspended || owner.isDeactivated) return false;
+  if (
+    owner.blockedUsers.some((id) => id.equals(viewer._id)) ||
+    (viewer.blockedUsers || []).some((id) => id.equals(owner._id))
+  ) return false;
+  return !owner.isPrivate || owner.followers.some((id) => id.equals(viewer._id));
+};
+
+const hideDeactivatedComments = (posts) => {
+  posts.forEach((post) => {
+    if (Array.isArray(post.comments)) {
+      post.comments = post.comments.filter((comment) => !comment.user?.isDeactivated);
+    }
+  });
+  return posts;
+};
+
 // Create a post
 export const createPost = async (req, res) => {
   try {
+    if (req.body?.mediaType === 'gif') {
+      const gifUrl = req.body.gifUrl;
+      if (!isValidGiphyUrl(gifUrl)) {
+        return res.status(400).json({ message: 'Choose a GIF from the GIPHY picker' });
+      }
+      const gifPost = await Post.create({
+        caption: typeof req.body.caption === 'string' ? req.body.caption : '',
+        mediaUrl: gifUrl,
+        imageUrl: gifUrl,
+        mediaType: 'gif',
+        user: req.user._id,
+      });
+      await gifPost.populate('user', 'username profilePic');
+      return res.status(201).json(gifPost);
+    }
+
     if (!req.file) {
       return res.status(400).json({ message: 'Please upload an image or video' });
     }
@@ -37,12 +78,39 @@ export const createPost = async (req, res) => {
   }
 };
 
+export const updatePostCaption = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid post id' });
+    }
+    if (typeof req.body?.caption !== 'string' || req.body.caption.length > 2200) {
+      return res.status(400).json({ message: 'Captions must be 2200 characters or fewer' });
+    }
+
+    const post = await Post.findById(req.params.id);
+    if (!post) return res.status(404).json({ message: 'Post not found' });
+    if (post.user.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'You can only edit your own post captions' });
+    }
+
+    post.caption = req.body.caption.trim();
+    await post.save();
+    await post.populate('user', 'username profilePic');
+    res.status(200).json(post);
+  } catch (error) {
+    console.error('Post caption update failed:', error);
+    res.status(500).json({ message: 'Could not update the post caption' });
+  }
+};
+
 // Get Feed Posts
 export const getFeedPosts = async (req, res) => {
   try {
     const visibleUsers = await User.find({
       $and: [
         { _id: { $nin: [req.user._id, ...(req.user.blockedUsers || [])] } },
+        { isSuspended: { $ne: true } },
+        { isDeactivated: { $ne: true } },
         { blockedUsers: { $nin: [req.user._id] } },
         { $or: [{ isPrivate: { $ne: true } }, { followers: req.user._id }] },
       ],
@@ -50,19 +118,73 @@ export const getFeedPosts = async (req, res) => {
     visibleUsers.push(req.user._id);
     const posts = await Post.find({ user: { $in: visibleUsers } })
       .populate('user', 'username profilePic')
-      .populate('comments.user', 'username profilePic')
+      .populate('comments.user', 'username profilePic isDeactivated')
       .sort({ createdAt: -1 });
-    res.status(200).json(posts);
+    res.status(200).json(hideDeactivatedComments(posts));
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+export const getSavedPosts = async (req, res) => {
+  try {
+    const savedIds = (req.user.savedPosts || []).map((id) => id.toString());
+    const visibleUsers = await User.find({
+      $and: [
+        { isSuspended: { $ne: true } },
+        { isDeactivated: { $ne: true } },
+        { blockedUsers: { $nin: [req.user._id] } },
+        { $or: [{ isPrivate: { $ne: true } }, { followers: req.user._id }, { _id: req.user._id }] },
+      ],
+    }).distinct('_id');
+    const posts = await Post.find({ _id: { $in: savedIds } })
+      .populate('user', 'username profilePic')
+      .populate('comments.user', 'username profilePic isDeactivated')
+      .where('user').in(visibleUsers)
+      .lean();
+    const postsById = new Map(posts.map((post) => [post._id.toString(), post]));
+    res.status(200).json(hideDeactivatedComments(savedIds.map((id) => postsById.get(id)).filter(Boolean)));
+  } catch (error) {
+    console.error('Load saved posts failed:', error);
+    res.status(500).json({ message: 'Could not load saved posts' });
+  }
+};
+
+export const toggleSavePost = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid post id' });
+    }
+    const post = await Post.findById(req.params.id);
+    if (!post) return res.status(404).json({ message: 'Post not found' });
+    if (!(await canViewPost(post, req.user))) {
+      return res.status(403).json({ message: 'You cannot save this post' });
+    }
+
+    const savedPosts = req.user.savedPosts || [];
+    const isSaved = savedPosts.some((id) => id.toString() === post._id.toString());
+    req.user.savedPosts = isSaved
+      ? savedPosts.filter((id) => id.toString() !== post._id.toString())
+      : [...savedPosts, post._id];
+    await req.user.save();
+    res.status(200).json({ saved: !isSaved });
+  } catch (error) {
+    console.error('Save post update failed:', error);
+    res.status(500).json({ message: 'Could not update saved posts' });
   }
 };
 
 // Like / Unlike Post
 export const toggleLikePost = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid post id' });
+    }
     const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ message: 'Post not found' });
+    if (!(await canViewPost(post, req.user))) {
+      return res.status(403).json({ message: 'You cannot interact with this post' });
+    }
 
     const isLiked = post.likes.includes(req.user._id);
     if (isLiked) {
@@ -82,10 +204,19 @@ export const toggleLikePost = async (req, res) => {
 export const addComment = async (req, res) => {
   try {
     const { text } = req.body;
+    if (typeof text !== 'string' || !text.trim() || text.length > 1000) {
+      return res.status(400).json({ message: 'Comments must contain 1 to 1000 characters' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid post id' });
+    }
     const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ message: 'Post not found' });
+    if (!(await canViewPost(post, req.user))) {
+      return res.status(403).json({ message: 'You cannot interact with this post' });
+    }
 
-    const comment = { user: req.user._id, text };
+    const comment = { user: req.user._id, text: text.trim() };
     post.comments.push(comment);
     await post.save();
     await notifyPostOwner(post, req.user._id, 'comment');

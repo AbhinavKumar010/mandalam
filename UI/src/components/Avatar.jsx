@@ -1,5 +1,6 @@
 import React from 'react';
 import './Avatar.css';
+import { resolveMediaUrl } from '../api/mediaUrl';
 
 const defaultAvatarUrl = 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
 
@@ -10,7 +11,7 @@ export default function Avatar({ src, name, className = '', alt }) {
   return (
     <span className={`avatar ${className}`}>
       {hasRealImage ? (
-        <img src={src} alt={alt || name || 'Profile'} className="avatar__image" />
+        <img src={resolveMediaUrl(src)} alt={alt || name || 'Profile'} className="avatar__image" />
       ) : (
         <span aria-label={alt || name || 'Profile'}>{initials}</span>
       )}

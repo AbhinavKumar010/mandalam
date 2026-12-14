@@ -1,5 +1,6 @@
-import Story from '../models/Story.js';
+import Story, { STORY_TTL_MS } from '../models/Story.js';
 import User from '../models/User.js';
+import { isValidGiphyUrl } from '../utils/gifUrl.js';
 
 const uploadedImageUrl = (req) => req.file.path.startsWith('http')
   ? req.file.path
@@ -7,16 +8,20 @@ const uploadedImageUrl = (req) => req.file.path.startsWith('http')
 
 export const getActiveStories = async (req, res) => {
   try {
+    const now = new Date();
     const visibleUsers = await User.find({
       $and: [
         { _id: { $nin: [req.user._id, ...(req.user.blockedUsers || [])] } },
+        { isSuspended: { $ne: true } },
+        { isDeactivated: { $ne: true } },
         { blockedUsers: { $nin: [req.user._id] } },
         { $or: [{ isPrivate: { $ne: true } }, { followers: req.user._id }] },
       ],
     }).distinct('_id');
     visibleUsers.push(req.user._id);
     const stories = await Story.find({
-      expiresAt: { $gt: new Date() },
+      createdAt: { $gt: new Date(now.getTime() - STORY_TTL_MS) },
+      expiresAt: { $gt: now },
       user: { $in: visibleUsers },
     })
       .populate('user', 'username profilePic')
@@ -30,11 +35,21 @@ export const getActiveStories = async (req, res) => {
 export const createStory = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'Please choose an image for your story' });
+    const gifUrl = typeof req.body?.gifUrl === 'string' ? req.body.gifUrl : '';
+    if (gifUrl && !isValidGiphyUrl(gifUrl)) {
+      return res.status(400).json({ message: 'Choose a GIF from the GIPHY picker' });
+    }
+    const musicTrack = typeof req.body?.musicTrack === 'string' ? req.body.musicTrack : '';
+    if (!['', 'calm', 'dreamy', 'upbeat'].includes(musicTrack)) {
+      return res.status(400).json({ message: 'Choose a supported background music track' });
+    }
 
     const story = await Story.create({
       user: req.user._id,
       imageUrl: uploadedImageUrl(req),
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      gifUrl,
+      musicTrack,
+      expiresAt: new Date(Date.now() + STORY_TTL_MS),
     });
     await story.populate('user', 'username profilePic');
     res.status(201).json(story);

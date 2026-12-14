@@ -1,0 +1,24 @@
+.report-overlay { position: fixed; z-index: 1200; inset: 0; display: grid; place-items: center; padding: 1rem; background: #10191499; }
+.report-dialog { width: min(100%, 28rem); overflow: hidden; border: 1px solid #e0e6df; border-radius: 1rem; background: #fff; color: #202b25; box-shadow: 0 24px 80px #0003; }
+.dark .report-dialog { border-color: #333; background: #171717; color: #f5f5f5; }
+.report-dialog__header { display: flex; align-items: flex-start; justify-content: space-between; padding: 1.25rem 1.25rem 1rem; border-bottom: 1px solid #e0e6df; }
+.dark .report-dialog__header { border-color: #333; }
+.report-dialog__header button { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: 50%; color: #748078; }
+.report-dialog__header button:hover { background: #eef1ed; }
+.report-dialog__eyebrow { color: #748078; font-size: .625rem; font-weight: 700; letter-spacing: .14em; }
+.report-dialog__header h2 { margin-top: .25rem; font-family: Georgia, "Times New Roman", serif; font-size: 1.35rem; }
+.report-dialog__form, .report-dialog__success { display: grid; gap: 1rem; padding: 1.25rem; }
+.report-dialog__form label { display: grid; gap: .45rem; font-size: .8125rem; font-weight: 650; }
+.report-dialog__form label span { color: #748078; font-weight: 400; }
+.report-dialog__form select, .report-dialog__form textarea { width: 100%; padding: .65rem .75rem; border: 1px solid #d5ddd5; border-radius: .6rem; background: #fff; color: inherit; font: inherit; font-weight: 400; }
+.dark .report-dialog__form select, .dark .report-dialog__form textarea { border-color: #444; background: #0a0a0a; }
+.report-dialog__form textarea { resize: vertical; }
+.report-dialog__actions { display: flex; justify-content: flex-end; gap: .65rem; }
+.report-dialog__cancel, .report-dialog__submit { min-height: 2.5rem; padding: .5rem .85rem; border-radius: .55rem; font-size: .8125rem; font-weight: 650; }
+.report-dialog__cancel { border: 1px solid #d5ddd5; }
+.dark .report-dialog__cancel { border-color: #444; }
+.report-dialog__submit { background: #c94c36; color: #fff; }
+.report-dialog__submit:disabled { opacity: .6; }
+.report-dialog__error { color: #b42318; font-size: .8rem; }
+.report-dialog__success p { color: #56645a; line-height: 1.6; }
+.dark .report-dialog__success p { color: #c7d0c8; }

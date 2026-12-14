@@ -1,12 +1,17 @@
 import React, { useState, useRef } from 'react';
 import './PostCard.css';
-import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Smile, X } from 'lucide-react';
+import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Smile, X, Flag, Pencil } from 'lucide-react';
 import API from '../api/axios';
-import { isPostSaved, toggleSavedPost } from '../api/savedPosts';
+import { resolveMediaUrl } from '../api/mediaUrl';
+import { isPostSaved, setPostSaved } from '../api/savedPosts';
+import { Link } from 'react-router-dom';
 import Avatar from './Avatar';
+import ReportDialog from './ReportDialog';
+import ShareToFriendsDialog from './ShareToFriendsDialog';
+import EditCaptionDialog from './EditCaptionDialog';
 
 export default function PostCard({ post, currentUserId }) {
-  const mediaUrl = post.mediaUrl || post.videoUrl || post.imageUrl;
+  const mediaUrl = resolveMediaUrl(post.mediaUrl || post.videoUrl || post.imageUrl);
   const isVideoPost = post.mediaType === 'video' || Boolean(post.videoUrl);
   const [likes, setLikes] = useState(post.likes || []);
   const [comments, setComments] = useState(post.comments || []);
@@ -14,6 +19,13 @@ export default function PostCard({ post, currentUserId }) {
   const [showHeartOverlay, setShowHeartOverlay] = useState(false);
   const [isSaved, setIsSaved] = useState(() => isPostSaved(post._id));
   const [showCommentsModal, setShowCommentsModal] = useState(false);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null);
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [actionNotice, setActionNotice] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [caption, setCaption] = useState(post.caption || '');
+  const [isEditingCaption, setIsEditingCaption] = useState(false);
   const lastTapRef = useRef(0);
 
   // Safe user comparison whether likes array contains string IDs or populated objects
@@ -33,12 +45,12 @@ export default function PostCard({ post, currentUserId }) {
     try {
       const { data } = await API.put(`/posts/${post._id}/like`);
       if (Array.isArray(data)) setLikes(data);
-    } catch {
-      setLikes(previousLikes); // Rollback on network failure
+    } catch (error) {
+      setLikes(previousLikes);
+      setActionNotice(error.response?.data?.message || 'Could not update like.');
     }
   };
 
-  // Double Tap gesture detection
   const handleDoubleTap = () => {
     const now = Date.now();
     if (now - lastTapRef.current < 300) {
@@ -51,11 +63,11 @@ export default function PostCard({ post, currentUserId }) {
     lastTapRef.current = now;
   };
 
-  // Optimistic Comment Submission
   const handleCommentSubmit = async (e) => {
     e.preventDefault();
     if (!commentInput.trim()) return;
 
+    const previousComments = comments;
     const newCommentPayload = { text: commentInput.trim() };
     const optimisticComment = {
       _id: Date.now().toString(),
@@ -72,16 +84,37 @@ export default function PostCard({ post, currentUserId }) {
       const { data } = await API.post(`/posts/${post._id}/comment`, newCommentPayload);
       if (Array.isArray(data)) setComments(data);
     } catch (err) {
-      console.error('Failed to post comment:', err);
+      setComments(previousComments);
+      setCommentInput(newCommentPayload.text);
+      setActionNotice(err.response?.data?.message || 'Could not post comment.');
+    }
+  };
+
+  const handleSave = async () => {
+    if (isSaving) return;
+    const previous = isSaved;
+    setIsSaving(true);
+    setIsSaved(!previous);
+    setActionNotice('');
+    try {
+      const { data } = await API.put(`/posts/${post._id}/save`);
+      setIsSaved(data.saved);
+      setPostSaved(post._id, data.saved);
+      setActionNotice(data.saved ? 'Saved to your profile.' : 'Removed from saved posts.');
+    } catch (error) {
+      setIsSaved(previous);
+      setActionNotice(error.response?.data?.message || 'Could not update saved posts.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   return (
     <>
-      <article className="post-card">
+      <article id={`post-${post._id}`} className="post-card">
         {/* Post Header */}
         <div className="post-card__header">
-          <div className="post-card__identity">
+          <Link to={`/users/${post.user?._id}`} className="post-card__identity">
             <div className="post-card__avatar-ring">
               <Avatar
                 src={post.user?.profilePic}
@@ -92,10 +125,43 @@ export default function PostCard({ post, currentUserId }) {
             <span className="post-card__username">
               {post.user?.username || 'Unknown creator'}
             </span>
-          </div>
-          <button className="post-card__more" aria-label="More post actions">
+          </Link>
+          <button
+            type="button"
+            className="post-card__more"
+            aria-label="More post actions"
+            aria-expanded={showActionsMenu}
+            onClick={() => setShowActionsMenu((open) => !open)}
+          >
             <MoreHorizontal size={18} />
           </button>
+          {showActionsMenu && (
+            <div className="post-card__more-menu">
+              {post.user?._id !== currentUserId && (
+                <>
+                  <button type="button" onClick={() => {
+                    setReportTarget({ type: 'post', id: post._id });
+                    setShowActionsMenu(false);
+                  }}>Report post</button>
+                  <button type="button" onClick={() => {
+                    setReportTarget({ type: 'profile', id: post.user._id });
+                    setShowActionsMenu(false);
+                  }}>Report profile</button>
+                </>
+              )}
+              {post.user?._id === currentUserId && (
+                <>
+                  <button type="button" onClick={() => {
+                    setIsEditingCaption(true);
+                    setShowActionsMenu(false);
+                  }}>
+                    <Pencil size={14} /> Edit caption
+                  </button>
+                  <span>Your post</span>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Media Frame with Double-Tap Trigger */}
@@ -106,7 +172,7 @@ export default function PostCard({ post, currentUserId }) {
           {isVideoPost ? (
             <video
               src={mediaUrl}
-              aria-label={post.caption || 'Post video'}
+              aria-label={caption || 'Post video'}
               controls
               playsInline
               preload="metadata"
@@ -116,7 +182,7 @@ export default function PostCard({ post, currentUserId }) {
           ) : (
             <img
               src={mediaUrl}
-              alt={post.caption || 'Post image'}
+              alt={caption || 'Post image'}
               className="post-card__media-asset post-card__image"
               loading="lazy"
             />
@@ -134,27 +200,31 @@ export default function PostCard({ post, currentUserId }) {
           <div className="post-card__actions">
             <div className="post-card__action-group">
               <button
+                type="button"
                 onClick={toggleLike}
                 className={`post-card__icon-button ${isLiked ? 'post-card__icon-button--liked' : ''}`}
-                aria-label="Like post"
+                aria-label={isLiked ? 'Unlike post' : 'Like post'}
               >
                 <Heart
                   size={24}
                 />
               </button>
               <button
+                type="button"
                 onClick={() => setShowCommentsModal(true)}
                 className="post-card__icon-button"
                 aria-label="Open comments"
               >
                 <MessageCircle size={24} />
               </button>
-              <button className="post-card__icon-button" aria-label="Share post">
+              <button type="button" onClick={() => setShareDialogOpen(true)} className="post-card__icon-button" aria-label="Share post">
                 <Send size={24} />
               </button>
             </div>
             <button
-              onClick={() => setIsSaved(toggleSavedPost(post._id))}
+              type="button"
+              onClick={handleSave}
+              disabled={isSaving}
               className={`post-card__icon-button ${isSaved ? 'post-card__icon-button--saved' : ''}`}
               aria-label={isSaved ? 'Remove saved post' : 'Save post'}
               title={isSaved ? 'Remove saved post' : 'Save post'}
@@ -169,10 +239,10 @@ export default function PostCard({ post, currentUserId }) {
           </p>
 
           {/* Caption */}
-          {post.caption && (
+          {caption && (
             <p className="post-card__caption">
               <span className="post-card__caption-user">{post.user?.username}</span>
-              {post.caption}
+              {caption}
             </p>
           )}
 
@@ -248,6 +318,20 @@ export default function PostCard({ post, currentUserId }) {
                       <span className="post-card__comment-user">{c.user?.username || 'user'}</span>
                       <span className="comments-dialog__text">{c.text}</span>
                     </div>
+                    {c._id && c.user?._id !== currentUserId && (
+                      <button
+                        type="button"
+                        aria-label="Report comment"
+                        className="comments-dialog__report"
+                        onClick={() => setReportTarget({
+                          type: 'comment',
+                          id: c._id,
+                          postId: post._id,
+                        })}
+                      >
+                        <Flag size={14} />
+                      </button>
+                    )}
                   </div>
                 ))
               )}
@@ -274,6 +358,28 @@ export default function PostCard({ post, currentUserId }) {
             </form>
           </div>
         </div>
+      )}
+      {actionNotice && (
+        <p className="post-card__notice" role="status">{actionNotice}</p>
+      )}
+      {isEditingCaption && (
+        <EditCaptionDialog
+          post={{ ...post, caption }}
+          onClose={() => setIsEditingCaption(false)}
+          onSaved={(updatedCaption) => {
+            setCaption(updatedCaption);
+            setActionNotice('Caption updated.');
+          }}
+        />
+      )}
+      <ReportDialog target={reportTarget} onClose={() => setReportTarget(null)} />
+      {shareDialogOpen && (
+        <ShareToFriendsDialog
+          post={post}
+          mediaLabel={isVideoPost ? 'reel' : 'post'}
+          onClose={() => setShareDialogOpen(false)}
+          onShared={setActionNotice}
+        />
       )}
     </>
   );

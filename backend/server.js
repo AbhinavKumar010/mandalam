@@ -4,6 +4,7 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
+import jwt from 'jsonwebtoken';
 import { connectDB } from './config/db.js';
 
 // Route Imports
@@ -13,9 +14,15 @@ import chatRoutes from './routes/chatRoutes.js';
 import storyRoutes from './routes/storyRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
+import reportRoutes from './routes/reportRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+import userRoutes from './routes/userRoutes.js';
+import termsRoutes from './routes/termsRoutes.js';
+import adInquiryRoutes from './routes/adInquiryRoutes.js';
 
 // Model Imports for Socket handlers
 import Message from './models/Message.js';
+import User from './models/User.js';
 
 // Environment variables configuration
 dotenv.config();
@@ -34,6 +41,39 @@ const io = new Server(server, {
   },
 });
 
+io.use(async (socket, next) => {
+  const token = socket.handshake.auth?.token;
+  if (!token) return next(new Error('Authentication required'));
+
+  let decoded;
+  try {
+    const secret = process.env.JWT_SECRET || (
+      process.env.NODE_ENV === 'production' ? null : 'chalchitra-local-development-secret'
+    );
+    if (!secret) throw new Error('JWT_SECRET must be configured in production');
+    decoded = jwt.verify(token, secret);
+    if (typeof decoded === 'string' || !decoded.id) {
+      throw new Error('Invalid token payload');
+    }
+  } catch {
+    return next(new Error('Invalid authentication token'));
+  }
+
+  try {
+    const user = await User.findById(decoded.id).select('isSuspended isDeactivated');
+    if (!user || user.isSuspended || user.isDeactivated) {
+      return next(new Error('This account is currently unavailable'));
+    }
+    socket.data.userId = decoded.id.toString();
+    next();
+  } catch (error) {
+    console.error('Socket account validation failed:', error);
+    next(new Error('Could not validate this account'));
+  }
+});
+
+app.set('io', io);
+
 // Middleware
 app.use(cors());
 app.use(express.json());
@@ -47,81 +87,60 @@ app.get('/api/health', (req, res) => {
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/terms', termsRoutes);
+app.use('/api/ad-inquiries', adInquiryRoutes);
 app.use('/api/posts', postRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/stories', storyRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/users', userRoutes);
 
 // Socket.io Real-time Event Management
 io.on('connection', (socket) => {
   console.log(`Socket Client Connected: ${socket.id}`);
+  socket.join(`user:${socket.data.userId}`);
 
-  // 1. Join a specific conversation room
+  const canAccessRoom = (roomId) => {
+    const participants = roomId?.split('__');
+    return participants?.length === 2 && participants.includes(socket.data.userId);
+  };
+
   socket.on('join_room', (roomId) => {
-    socket.join(roomId);
+    if (canAccessRoom(roomId)) socket.join(roomId);
   });
 
-  // 2. Typing Indicators
-  socket.on('typing', ({ roomId, userId, username }) => {
-    socket.to(roomId).emit('user_typing', { userId, username });
+  socket.on('leave_room', (roomId) => {
+    if (canAccessRoom(roomId)) socket.leave(roomId);
   });
 
-  socket.on('stop_typing', ({ roomId, userId }) => {
-    socket.to(roomId).emit('user_stop_typing', { userId });
+  socket.on('typing', ({ roomId }) => {
+    if (!canAccessRoom(roomId)) return;
+    socket.to(roomId).emit('user_typing', { userId: socket.data.userId });
   });
 
-  // 3. Mark Messages as Read
-  socket.on('mark_as_read', async ({ roomId, userId }) => {
+  socket.on('stop_typing', ({ roomId }) => {
+    if (!canAccessRoom(roomId)) return;
+    socket.to(roomId).emit('user_stop_typing', { userId: socket.data.userId });
+  });
+
+  socket.on('mark_as_read', async ({ roomId }) => {
     try {
-      if (!roomId || !userId) return;
+      if (!canAccessRoom(roomId)) return;
 
-      // Update unread messages sent to this recipient
       await Message.updateMany(
-        { roomId, recipient: userId, read: false },
+        { roomId, recipient: socket.data.userId, read: false },
         { $set: { read: true } }
       );
 
-      // Notify other user in the room that messages were read
-      io.to(roomId).emit('messages_read', { roomId, readerId: userId });
+      io.to(roomId).emit('messages_read', { roomId, readerId: socket.data.userId });
     } catch (err) {
       console.error('Socket mark_as_read error:', err.message);
     }
   });
 
-  // 4. Send and Persist Message
-  socket.on('send_message', async (data) => {
-    try {
-      const { roomId, senderId, recipientId, text } = data;
-      if (!roomId || !senderId || !recipientId || !text?.trim()) return;
-
-      // Persist to MongoDB
-      const savedDoc = await Message.create({
-        roomId,
-        sender: senderId,
-        recipient: recipientId,
-        text: text.trim(),
-        read: false,
-      });
-
-      const populated = await savedDoc.populate('sender', 'username profilePic fullName');
-
-      // Broadcast payload to both users in the room
-      io.to(roomId).emit('receive_message', {
-        _id: populated._id,
-        roomId: populated.roomId,
-        senderId: populated.sender._id.toString(),
-        senderName: populated.sender.username,
-        text: populated.text,
-        read: populated.read,
-        createdAt: populated.createdAt,
-      });
-    } catch (err) {
-      console.error('Socket send_message error:', err.message);
-    }
-  });
-
-  // Disconnect handler
   socket.on('disconnect', () => {
     console.log(`Socket Client Disconnected: ${socket.id}`);
   });
@@ -138,6 +157,6 @@ app.use((err, req, res, next) => {
 
 // Server Initialization
 const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`Chalchitra server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
 });

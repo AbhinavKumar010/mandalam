@@ -17,10 +17,19 @@ const messageSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    messageType: {
+      type: String,
+      enum: ['text', 'gif'],
+      default: 'text',
+    },
     text: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
+    },
+    gifUrl: {
+      type: String,
+      default: '',
     },
     read: {
       type: Boolean,

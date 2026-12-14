@@ -42,6 +42,11 @@
 .dark .settings-page__search-input { background: #171717; color: #fff; }
 .settings-page__state { padding: .75rem 0; color: #748078; font-size: .875rem; }
 .settings-page__state--error { margin-top: 1rem; color: #dc2626; }
+.settings-page__account-actions { display: grid; justify-items: start; gap: .75rem; padding-top: .75rem; }
+.settings-page__account-button { display: inline-flex; min-height: 2.5rem; align-items: center; gap: .5rem; padding: .625rem .875rem; border: 1px solid #dfe7df; border-radius: .55rem; font-size: .8125rem; font-weight: 650; }
+.dark .settings-page__account-button { border-color: #333; }
+.settings-page__account-button--danger { border-color: #efc5c1; color: #b42318; }
+.settings-page__account-button:disabled { opacity: .6; }
 @media (min-width: 768px) {
   .settings-page__content { padding: 2.5rem 2rem; }
   .settings-page__grid { grid-template-columns: 220px minmax(0, 1fr); }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import './Settings.css';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Search, Shield, Users, UserRoundX, Heart, Star, VolumeX } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Search, Shield, Users, UserRoundX, Heart, Star, VolumeX, UserRound, LogOut, Megaphone } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import MobileHeader from '../components/MobileHeader';
 import BottomNav from '../components/BottomNav';
@@ -14,6 +14,7 @@ const sections = [
   { key: 'blocked', label: 'Blocked', icon: UserRoundX, field: 'blockedUsers' },
   { key: 'favorites', label: 'Favorites', icon: Star, field: 'favoriteUsers' },
   { key: 'muted', label: 'Muted', icon: VolumeX, field: 'mutedUsers' },
+  { key: 'account', label: 'Account', icon: UserRound },
 ];
 
 const emptySettings = {
@@ -25,6 +26,7 @@ const emptySettings = {
 };
 
 export default function Settings() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [settings, setSettings] = useState(emptySettings);
   const [people, setPeople] = useState([]);
@@ -87,6 +89,35 @@ export default function Settings() {
     }
   };
 
+  const logOut = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    navigate('/login', { replace: true });
+  };
+
+  const deactivateAccount = async () => {
+    const confirmed = window.confirm(
+      'Deactivate your account? Your profile and posts will be hidden. You can reactivate by logging in again.'
+    );
+    if (!confirmed) return;
+
+    setSaving(true);
+    setError('');
+    try {
+      await API.patch('/auth/deactivate');
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      navigate('/login', {
+        replace: true,
+        state: { message: 'Your account is deactivated. Log in again to reactivate it.' },
+      });
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not deactivate your account.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="settings-page">
       <MobileHeader />
@@ -118,6 +149,21 @@ export default function Settings() {
                   </div>
                   <button type="button" role="switch" aria-checked={settings.isPrivate} onClick={updatePrivacy} disabled={saving || loading} className={`settings-page__switch ${settings.isPrivate ? 'settings-page__switch--on' : ''}`}>
                     <span className="settings-page__switch-thumb" />
+                  </button>
+                </div>
+              ) : section.key === 'account' ? (
+                <div className="settings-page__account-actions">
+                  <p className="settings-page__description">
+                    Deactivation hides your account while keeping your data. Log in later to reactivate it.
+                  </p>
+                  <button type="button" className="settings-page__account-button" onClick={logOut}>
+                    <LogOut size={16} /> Log out
+                  </button>
+                  <Link to="/promote" className="settings-page__account-button">
+                    <Megaphone size={16} /> Promote a product
+                  </Link>
+                  <button type="button" className="settings-page__account-button settings-page__account-button--danger" onClick={deactivateAccount} disabled={saving}>
+                    <UserRoundX size={16} /> {saving ? 'Deactivating…' : 'Deactivate account'}
                   </button>
                 </div>
               ) : (

@@ -4,7 +4,7 @@ export const getNotifications = async (req, res) => {
   try {
     const notifications = await Notification.find({ recipient: req.user._id })
       .populate('actor', 'username profilePic')
-      .populate('post', 'imageUrl caption')
+      .populate('post', 'imageUrl videoUrl mediaUrl mediaType caption')
       .sort({ createdAt: -1 })
       .limit(100);
     res.status(200).json(notifications);

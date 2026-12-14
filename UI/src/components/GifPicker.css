@@ -1,0 +1,20 @@
+.gif-picker__backdrop { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(0 0 0 / 65%); }
+.gif-picker { display: flex; width: min(100%, 34rem); max-height: min(80dvh, 42rem); flex-direction: column; overflow: hidden; border: 1px solid #e0e6df; border-radius: 1rem; background: #fff; color: #202b25; box-shadow: 0 24px 70px #0004; }
+.dark .gif-picker { border-color: #333; background: #171717; color: #f5f5f5; }
+.gif-picker__header { display: flex; align-items: center; justify-content: space-between; padding: .85rem 1rem; border-bottom: 1px solid #e0e6df; }
+.dark .gif-picker__header { border-color: #333; }
+.gif-picker__header h2 { font-size: .95rem; font-weight: 700; }
+.gif-picker__header button { display: inline-flex; padding: .25rem; color: #748078; }
+.gif-picker__search { display: flex; align-items: center; gap: .55rem; margin: .85rem; padding: .45rem .65rem; border: 1px solid #dfe7df; border-radius: .65rem; color: #748078; }
+.dark .gif-picker__search { border-color: #333; }
+.gif-picker__search input { min-width: 0; flex: 1; border: 0; background: transparent; color: inherit; font-size: .8125rem; outline: none; }
+.gif-picker__search button { padding: .4rem .65rem; border-radius: .45rem; background: #244c3c; color: #fff; font-size: .75rem; font-weight: 650; }
+.gif-picker__search button:disabled { opacity: .5; }
+.gif-picker__error, .gif-picker__empty { padding: .75rem 1rem; color: #748078; font-size: .8125rem; }
+.gif-picker__error { color: #b42318; }
+.gif-picker__results { display: grid; min-height: 5rem; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; overflow: auto; padding: 0 .85rem .75rem; }
+.gif-picker__results button { min-height: 5rem; overflow: hidden; border-radius: .5rem; background: #eef1ed; }
+.gif-picker__results img { display: block; width: 100%; height: 100%; min-height: 5rem; object-fit: cover; }
+.gif-picker__results button:focus-visible { outline: 2px solid #d6533c; outline-offset: 2px; }
+.gif-picker__attribution { align-self: flex-end; margin: 0 .9rem .75rem; color: #748078; font-size: .6875rem; font-weight: 650; }
+.gif-picker__attribution:hover { text-decoration: underline; }

@@ -1,0 +1,21 @@
+.terms-page { min-height: 100vh; padding: 2rem 1rem; background: #f5f7f4; color: #202b25; }
+.terms-card { width: min(100%, 48rem); margin: 0 auto; padding: clamp(1.5rem, 5vw, 3rem); border: 1px solid #e0e6df; border-radius: 1.25rem; background: #fff; box-shadow: 0 16px 48px #25342a12; }
+.terms-back { color: #c94c36; font-size: .875rem; font-weight: 600; text-decoration: none; }
+.terms-back:hover { text-decoration: underline; }
+.terms-eyebrow { margin-top: 2rem; color: #748078; font-size: .6875rem; font-weight: 700; letter-spacing: .16em; }
+.terms-card h1 { margin-top: .5rem; color: #244c3c; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2rem, 5vw, 2.75rem); }
+.terms-updated { margin-top: .5rem; color: #748078; font-size: .8125rem; }
+.terms-content { margin-top: 1.5rem; }
+.terms-section { margin-top: 1.5rem; }
+.terms-section h2 { font-size: 1rem; font-weight: 700; }
+.terms-section p, .terms-paragraph { margin-top: .4rem; color: #56645a; font-size: .9rem; line-height: 1.7; white-space: pre-wrap; }
+.terms-state, .terms-accepted { margin-top: 1.5rem; color: #748078; font-size: .875rem; }
+.terms-error { margin-top: 1rem; color: #b42318; font-size: .8125rem; }
+.terms-acceptance { display: grid; gap: .85rem; margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid #e0e6df; }
+.terms-acceptance label { display: flex; align-items: flex-start; gap: .6rem; color: #344239; font-size: .875rem; line-height: 1.5; }
+.dark .terms-acceptance label { color: #d7ded8; }
+.terms-acceptance input { margin-top: .15rem; accent-color: #244c3c; }
+.terms-acceptance button { justify-self: start; padding: .7rem 1rem; border-radius: .45rem; background: #244c3c; color: #fff; font-size: .8125rem; font-weight: 650; }
+.terms-acceptance button:disabled { opacity: .5; }
+.dark .terms-acceptance { border-color: #333; }
+@media (max-width: 600px) { .terms-page { padding: .75rem; } .terms-card { border-radius: .875rem; } }

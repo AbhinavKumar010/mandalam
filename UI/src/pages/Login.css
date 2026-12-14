@@ -7,6 +7,9 @@
 .dark .login-page__brand { color: #fff; }
 .login-page__error { margin-bottom: 1rem; padding: .625rem; border: 1px solid #fecaca; border-radius: .25rem; background: #fef2f2; color: #dc2626; font-size: .75rem; }
 .dark .login-page__error { border-color: #7f1d1d; background: #450a0a66; }
+.login-page__notice { margin-bottom: 1rem; color: #2f7048; font-size: .75rem; line-height: 1.5; }
+.login-page__reactivate { width: 100%; margin-top: .75rem; padding: .65rem; border: 1px solid #244c3c; border-radius: .25rem; color: #244c3c; font-size: .8125rem; font-weight: 650; }
+.login-page__reactivate:disabled { opacity: .55; }
 .login-page__form { display: flex; flex-direction: column; gap: .625rem; }
 .login-page__field { position: relative; }
 .login-page__input { width: 100%; padding: .625rem 2.5rem .625rem .75rem; border: 1px solid #d4d4d4; border-radius: 2px; background: #f5f7f4; color: #202b25; font-size: .75rem; }

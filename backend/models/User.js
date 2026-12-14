@@ -11,10 +11,16 @@ const userSchema = new mongoose.Schema(
     isPrivate: { type: Boolean, default: false },
     followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     following: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    followRequests: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     closeFriends: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     favoriteUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     mutedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    savedPosts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Post' }],
+    isSuspended: { type: Boolean, default: false },
+    isDeactivated: { type: Boolean, default: false },
+    termsAcceptedAt: { type: Date },
+    termsVersion: { type: String },
   },
   { timestamps: true }
 );
