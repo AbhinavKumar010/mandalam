@@ -9,9 +9,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'pwa-icon.svg'],
+      includeAssets: ['pwa-icon.png'],
       manifest: {
         name: 'PinaXOM',
+        short_name: 'PinaXOM',
         description: 'Share photos and moments with your community.',
         theme_color: '#244c3c',
         background_color: '#f5f7f4',
@@ -21,9 +22,9 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: '/pwa-icon.svg',
+            src: '/pwa-icon.png',
             sizes: 'any',
-            type: 'image/svg+xml',
+            type: 'image/png',
             purpose: 'any maskable',
           },
         ],

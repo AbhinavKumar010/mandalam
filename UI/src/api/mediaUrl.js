@@ -1,7 +1,7 @@
 import { API_BASE_URL } from './axios';
 
 export const resolveMediaUrl = (source) => {
-  if (!source || import.meta.env.PROD) return source;
+  if (!source) return source;
 
   try {
     const mediaUrl = new URL(source, API_BASE_URL);

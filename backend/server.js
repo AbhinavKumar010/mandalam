@@ -1,9 +1,12 @@
 import express from 'express';
+import { existsSync } from 'fs';
 import http from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { connectDB } from './config/db.js';
 
 // Route Imports
@@ -31,6 +34,7 @@ connectDB();
 
 const app = express();
 const server = http.createServer(app);
+const uploadsDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), 'uploads');
 
 // Initialize Socket.io with permissive CORS for client development
 const io = new Server(server, {
@@ -77,6 +81,19 @@ app.set('io', io);
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use('/uploads', (req, res, next) => {
+  const requestedName = path.basename(req.path);
+  const parsedName = path.parse(requestedName);
+  if (parsedName.ext.toLowerCase() !== '.webp') return next();
+
+  const matchingExtension = ['.png', '.jpg', '.jpeg'].find((extension) =>
+    existsSync(path.join(uploadsDirectory, `${parsedName.name}${extension}`))
+  );
+  if (!matchingExtension) return next();
+  const matchingName = `${parsedName.name}${matchingExtension}`;
+  return res.redirect(302, `${req.baseUrl}/${encodeURIComponent(matchingName)}`);
+});
+app.use('/uploads', express.static(uploadsDirectory));
 
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {
