@@ -45,6 +45,7 @@ export default function StoryComposer({ file, onSave, onClose }) {
   const [gifPickerOpen, setGifPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [customizeOpen, setCustomizeOpen] = useState(() => window.matchMedia('(max-width: 700px)').matches);
   const canvasRef = useRef(null);
   const previewUrlRef = useRef(null);
   const drawingRef = useRef(false);
@@ -198,32 +199,39 @@ export default function StoryComposer({ file, onSave, onClose }) {
           <span className="story-editor__draw-hint">Draw on the photo</span>
         </div>
         <div className="story-editor__controls">
-          <label className="story-editor__text-input">
-            <Type size={16} />
-            <input value={text} onChange={(event) => setText(event.target.value)} maxLength={120} placeholder="Add text" />
-          </label>
-          <div className="story-editor__tools">
-            <button type="button" onClick={() => setGifPickerOpen(true)}><Film size={16} /> GIF</button>
-            <button type="button" onClick={clearDrawing}><Eraser size={16} /> Clear drawing</button>
-          </div>
-          <label className="story-editor__music">
-            Background music
-            <select value={musicTrack} onChange={(event) => setMusicTrack(event.target.value)}>
-              <option value="">No music</option>
-              <option value="calm">Calm — soft tones</option>
-              <option value="dreamy">Dreamy — ambient tones</option>
-              <option value="upbeat">Upbeat — bright tones</option>
-            </select>
-            <span>Original, synthesized loops created in the app.</span>
-          </label>
-          <div className="story-editor__stickers" aria-label="Choose a sticker">
-            {stickers.map((item) => (
-              <button key={item} type="button" aria-pressed={sticker === item} onClick={() => setSticker(sticker === item ? '' : item)}>
-                {item}
-              </button>
-            ))}
-          </div>
-          {gif && <button type="button" className="story-editor__remove-gif" onClick={() => setGif(null)}>Remove GIF</button>}
+          <details
+            className="story-editor__customize"
+            open={customizeOpen}
+            onToggle={(event) => setCustomizeOpen(event.currentTarget.open)}
+          >
+            <summary>Customize (optional)</summary>
+            <label className="story-editor__text-input">
+              <Type size={16} />
+              <input value={text} onChange={(event) => setText(event.target.value)} maxLength={120} placeholder="Add text" />
+            </label>
+            <div className="story-editor__tools">
+              <button type="button" onClick={() => setGifPickerOpen(true)}><Film size={16} /> GIF</button>
+              <button type="button" onClick={clearDrawing}><Eraser size={16} /> Clear drawing</button>
+            </div>
+            <label className="story-editor__music">
+              Background music
+              <select value={musicTrack} onChange={(event) => setMusicTrack(event.target.value)}>
+                <option value="">No music</option>
+                <option value="calm">Calm — soft tones</option>
+                <option value="dreamy">Dreamy — ambient tones</option>
+                <option value="upbeat">Upbeat — bright tones</option>
+              </select>
+              <span>Original, synthesized loops created in the app.</span>
+            </label>
+            <div className="story-editor__stickers" aria-label="Choose a sticker">
+              {stickers.map((item) => (
+                <button key={item} type="button" aria-pressed={sticker === item} onClick={() => setSticker(sticker === item ? '' : item)}>
+                  {item}
+                </button>
+              ))}
+            </div>
+            {gif && <button type="button" className="story-editor__remove-gif" onClick={() => setGif(null)}>Remove GIF</button>}
+          </details>
           {error && <p className="story-editor__error" role="alert">{error}</p>}
           <button type="button" className="story-editor__share" disabled={saving} onClick={publishStory}>
             {saving ? 'Sharing…' : 'Share to Story'}

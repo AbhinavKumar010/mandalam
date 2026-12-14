@@ -187,7 +187,10 @@ const StoryTray = forwardRef(function StoryTray({ onStoriesChange, showTray = tr
           <div className="story-person">
             <button
               type="button"
-              onClick={() => ownStories.length && openStories(ownStories)}
+              onClick={() => {
+                if (ownStories.length) openStories(ownStories);
+                else fileInputRef.current?.click();
+              }}
               className="story-person__open"
               aria-label={ownStories.length ? 'View your story' : 'Add a story'}
             >
