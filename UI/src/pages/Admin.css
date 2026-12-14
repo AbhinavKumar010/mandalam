@@ -52,6 +52,8 @@
 .admin-report__reason { margin-top: .5rem; font-size: .875rem; font-weight: 700; text-transform: capitalize; }
 .admin-report__content { margin-top: .3rem; overflow-wrap: anywhere; color: #344239; font-size: .8125rem; }
 .dark .admin-report__content { color: #d7ded8; }
+.admin-report__media-link { display: inline-block; margin-top: .35rem; color: #335e46; font-size: .7rem; text-decoration: underline; text-underline-offset: 2px; }
+.dark .admin-report__media-link { color: #a4c4ae; }
 .admin-report__meta, .admin-report__details { margin-top: .35rem; color: #748078; font-size: .7rem; }
 .admin-report__details { padding: .55rem .7rem; border-left: 2px solid #d5ddd5; background: #f8faf8; }
 .dark .admin-report__details { border-color: #444; background: #171717; }

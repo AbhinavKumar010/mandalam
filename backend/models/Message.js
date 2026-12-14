@@ -19,7 +19,7 @@ const messageSchema = new mongoose.Schema(
     },
     messageType: {
       type: String,
-      enum: ['text', 'gif'],
+      enum: ['text', 'gif', 'image', 'voice'],
       default: 'text',
     },
     text: {
@@ -30,6 +30,25 @@ const messageSchema = new mongoose.Schema(
     gifUrl: {
       type: String,
       default: '',
+    },
+    mediaUrl: {
+      type: String,
+      default: '',
+    },
+    mediaMimeType: {
+      type: String,
+      default: '',
+    },
+    duration: {
+      type: Number,
+      min: 0,
+      max: 60,
+      default: 0,
+    },
+    deletedFor: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    deletedForEveryone: {
+      type: Boolean,
+      default: false,
     },
     read: {
       type: Boolean,

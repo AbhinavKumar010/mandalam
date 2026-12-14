@@ -5,11 +5,12 @@ const reportSchema = new mongoose.Schema(
     reporter: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     targetType: {
       type: String,
-      enum: ['post', 'profile', 'comment'],
+      enum: ['post', 'profile', 'comment', 'message'],
       required: true,
     },
     targetId: { type: mongoose.Schema.Types.ObjectId, required: true },
     targetPost: { type: mongoose.Schema.Types.ObjectId, ref: 'Post' },
+    targetMessage: { type: mongoose.Schema.Types.ObjectId, ref: 'Message' },
     targetUser: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     reason: {
       type: String,

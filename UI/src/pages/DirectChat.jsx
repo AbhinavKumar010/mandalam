@@ -1,6 +1,21 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import './DirectChat.css';
-import { Smile, ArrowLeft, Search, Check, CheckCheck, Film } from 'lucide-react';
+import {
+  Smile,
+  ArrowLeft,
+  Search,
+  Check,
+  CheckCheck,
+  Film,
+  Image as ImageIcon,
+  Mic,
+  MoreHorizontal,
+  MoreVertical,
+  Flag,
+  Trash2,
+  Ban,
+  Square,
+} from 'lucide-react';
 import io from 'socket.io-client';
 import Sidebar from '../components/Sidebar';
 import Avatar from '../components/Avatar';
@@ -8,6 +23,7 @@ import BottomNav from '../components/BottomNav';
 import StoryTray from '../components/StoryTray';
 import API, { SOCKET_URL } from '../api/axios';
 import GifPicker from '../components/GifPicker';
+import ReportDialog from '../components/ReportDialog';
 import { getViewedStoryIds, STORY_VIEWED_EVENT } from '../utils/storyViews';
 
 const socket = io(SOCKET_URL, {
@@ -16,6 +32,7 @@ const socket = io(SOCKET_URL, {
 });
 
 const quickEmojis = ['🙂', '❤️', '😂', '👏', '✨', '🙏', '🔥', '😍'];
+const initialStoryClock = Date.now();
 const getRoomId = (currentUserId, otherUserId) => {
   if (!currentUserId || !otherUserId) return null;
   return [currentUserId, otherUserId].sort().join('__');
@@ -96,13 +113,25 @@ export default function DirectChat() {
   const [isSending, setIsSending] = useState(false);
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
   const [isGifPickerOpen, setIsGifPickerOpen] = useState(false);
+  const [messageMenuId, setMessageMenuId] = useState(null);
+  const [conversationMenuOpen, setConversationMenuOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [isBlocking, setIsBlocking] = useState(false);
   const [historyRetry, setHistoryRetry] = useState(0);
   const [chatStories, setChatStories] = useState([]);
   const [viewedStoryIds, setViewedStoryIds] = useState(() => getViewedStoryIds(currentUserId));
-  const [storyClock, setStoryClock] = useState(Date.now());
+  const [storyClock, setStoryClock] = useState(initialStoryClock);
 
   const chatBottomRef = useRef(null);
   const inputRef = useRef(null);
+  const mediaInputRef = useRef(null);
+  const recorderRef = useRef(null);
+  const recordingStreamRef = useRef(null);
+  const recordingChunksRef = useRef([]);
+  const recordingStartedAtRef = useRef(0);
+  const recordingIntervalRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const activeRoomRef = useRef(null);
   const storyTrayRef = useRef(null);
@@ -124,6 +153,168 @@ export default function DirectChat() {
     setChatStories(stories);
   }, []);
   const openStoryFromChat = (userId) => storyTrayRef.current?.openUserStory(userId);
+
+  const sendChatMedia = async (file, messageType, duration = 0, roomId = activeRoomId, recipientId = activeChat?._id) => {
+    if (!file || !roomId || !recipientId || isSending) return;
+    const formData = new FormData();
+    formData.append('roomId', roomId);
+    formData.append('recipientId', recipientId);
+    formData.append('duration', String(duration));
+    formData.append('media', file);
+
+    setIsSending(true);
+    setSendError('');
+    try {
+      const { data } = await API.post('/chat/media', formData);
+      if (activeRoomRef.current === roomId) {
+        setMessages((previous) => mergeMessages(previous, [formatMessage(data)]));
+      }
+    } catch (requestError) {
+      if (activeRoomRef.current === roomId) {
+        setSendError(requestError.response?.data?.message || `Could not send this ${messageType}.`);
+      }
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleImageSelected = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setSendError('Choose a JPG, PNG, or WebP image up to 10 MB.');
+      return;
+    }
+    sendChatMedia(file, 'image');
+  };
+
+  const stopVoiceRecording = () => {
+    if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+    recordingIntervalRef.current = null;
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+  };
+
+  const startVoiceRecording = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setSendError('Voice recording is not supported by this browser.');
+      return;
+    }
+
+    setSendError('');
+    try {
+      const roomId = activeRoomId;
+      const recipientId = activeChat?._id;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordingStreamRef.current = stream;
+      const mimeType = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/mp4',
+      ].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      recordingChunksRef.current = [];
+      recordingStartedAtRef.current = Date.now();
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) recordingChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        setSendError('Voice recording failed. Check your microphone and try again.');
+        stream.getTracks().forEach((track) => track.stop());
+        recordingStreamRef.current = null;
+        setIsRecording(false);
+        if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+        recordingIntervalRef.current = null;
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        recordingStreamRef.current = null;
+        setIsRecording(false);
+        if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+        recordingIntervalRef.current = null;
+
+        const duration = Math.round((Date.now() - recordingStartedAtRef.current) / 1000);
+        const blob = new Blob(recordingChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        recordingChunksRef.current = [];
+        if (duration < 1 || !blob.size) {
+          setSendError('Record a voice message for at least one second.');
+          return;
+        }
+        const extension = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+        const voiceFile = new File([blob], `voice-message.${extension}`, { type: blob.type });
+        sendChatMedia(voiceFile, 'voice', Math.min(60, duration), roomId, recipientId);
+      };
+      recorder.start();
+      setIsRecording(true);
+      setRecordingSeconds(0);
+      recordingIntervalRef.current = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - recordingStartedAtRef.current) / 1000);
+        setRecordingSeconds(Math.min(60, elapsed));
+        if (elapsed >= 60) stopVoiceRecording();
+      }, 250);
+    } catch (requestError) {
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordingStreamRef.current = null;
+      setIsRecording(false);
+      setSendError(requestError.name === 'NotAllowedError'
+        ? 'Allow microphone access to record a voice message.'
+        : requestError.message || 'Could not start voice recording.');
+    }
+  };
+
+  const deleteChatMessage = async (message, scope) => {
+    const prompt = scope === 'for-everyone'
+      ? 'Delete this message for everyone in the conversation?'
+      : 'Delete this message from your view?';
+    if (!window.confirm(prompt)) return;
+    setMessageMenuId(null);
+    try {
+      await API.delete(`/chat/messages/${message._id}`, { data: { scope } });
+      if (scope === 'for-me') {
+        setMessages((previous) => previous.filter((item) => item._id !== message._id));
+      } else {
+        setMessages((previous) => previous.map((item) => item._id === message._id
+          ? { ...item, deletedForEveryone: true, messageType: 'deleted', text: '', mediaUrl: '', gifUrl: '' }
+          : item));
+      }
+    } catch (requestError) {
+      setSendError(requestError.response?.data?.message || 'Could not delete this message.');
+    }
+  };
+
+  const blockActiveChat = async () => {
+    if (!activeChat || !window.confirm(`Block @${activeChat.username}? They won’t be able to message you.`)) return;
+    setIsBlocking(true);
+    setConversationMenuOpen(false);
+    setSendError('');
+    try {
+      await API.patch('/settings', {
+        field: 'blockedUsers',
+        userId: activeChat._id,
+        action: 'add',
+      });
+      setUsers((previous) => previous.filter((user) => user._id !== activeChat._id));
+      setActiveChat(null);
+      setMessages([]);
+      activeRoomRef.current = null;
+      setMobileShowChat(false);
+    } catch (requestError) {
+      setSendError(requestError.response?.data?.message || 'Could not block this account.');
+    } finally {
+      setIsBlocking(false);
+    }
+  };
+
+  useEffect(() => () => {
+    if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+    if (recorderRef.current?.state === 'recording') {
+      recorderRef.current.onstop = null;
+      recorderRef.current.stop();
+    }
+    recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setStoryClock(Date.now()), 60000);
@@ -167,20 +358,32 @@ export default function DirectChat() {
     };
     const handleDisconnect = () => setConnectionStatus('reconnecting');
     const handleConnectError = () => setConnectionStatus('reconnecting');
+    const handleChatBlocked = ({ userId }) => {
+      setUsers((previous) => previous.filter((user) => String(user._id) !== String(userId)));
+      const peerId = activeRoomRef.current?.split('__').find((id) => id !== currentUserId);
+      if (String(peerId) !== String(userId)) return;
+      activeRoomRef.current = null;
+      setActiveChat(null);
+      setMessages([]);
+      setMobileShowChat(false);
+      setConversationError('This conversation is unavailable.');
+    };
 
     socket.auth = { token: localStorage.getItem('token') };
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.on('connect_error', handleConnectError);
+    socket.on('chat_blocked', handleChatBlocked);
     socket.connect();
 
     return () => {
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
       socket.off('connect_error', handleConnectError);
+      socket.off('chat_blocked', handleChatBlocked);
       socket.disconnect();
     };
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     if (!activeRoomId) {
@@ -217,10 +420,21 @@ export default function DirectChat() {
       }
     };
 
+    const handleMessageDeleted = ({ messageId, deletedForEveryone, userId }) => {
+      if (deletedForEveryone) {
+        setMessages((previous) => previous.map((message) => message._id === messageId
+          ? { ...message, deletedForEveryone: true, messageType: 'deleted', text: '', mediaUrl: '', gifUrl: '' }
+          : message));
+      } else if (String(userId) === String(currentUserId)) {
+        setMessages((previous) => previous.filter((message) => message._id !== messageId));
+      }
+    };
+
     socket.on('receive_message', handleReceive);
     socket.on('user_typing', handleUserTyping);
     socket.on('user_stop_typing', handleUserStopTyping);
     socket.on('messages_read', handleMessagesRead);
+    socket.on('message_deleted', handleMessageDeleted);
 
     socket.emit('join_room', activeRoomId);
     socket.emit('mark_as_read', { roomId: activeRoomId });
@@ -255,6 +469,7 @@ export default function DirectChat() {
       socket.off('user_typing', handleUserTyping);
       socket.off('user_stop_typing', handleUserStopTyping);
       socket.off('messages_read', handleMessagesRead);
+      socket.off('message_deleted', handleMessageDeleted);
     };
   }, [activeRoomId, currentUserId, historyRetry]);
 
@@ -285,7 +500,7 @@ export default function DirectChat() {
   const handleSendMessage = async (e) => {
     e.preventDefault();
     const text = input.trim();
-    if (!text || !activeRoomId || !activeChat || isSending) return;
+    if (!text || !activeRoomId || !activeChat || isSending || isRecording) return;
 
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     socket.emit('stop_typing', { roomId: activeRoomId });
@@ -314,7 +529,7 @@ export default function DirectChat() {
   };
 
   const handleSendGif = async (gif) => {
-    if (!activeRoomId || !activeChat || isSending) return;
+    if (!activeRoomId || !activeChat || isSending || isRecording) return;
     setIsSending(true);
     setSendError('');
     setIsGifPickerOpen(false);
@@ -466,10 +681,36 @@ export default function DirectChat() {
                     </span>
                   </div>
                 </div>
-                <span className={`chat-connection chat-connection--${connectionStatus}`}>
-                  <span className="chat-connection__dot" />
-                  {connectionStatus === 'connected' ? 'Live' : 'Reconnecting'}
-                </span>
+                <div className="chat-conversation__header-actions">
+                  <span className={`chat-connection chat-connection--${connectionStatus}`}>
+                    <span className="chat-connection__dot" />
+                    {connectionStatus === 'connected' ? 'Live' : 'Reconnecting'}
+                  </span>
+                  <div className="chat-conversation__menu-wrap">
+                    <button
+                      type="button"
+                      className="chat-conversation__menu-toggle"
+                      aria-label="Conversation actions"
+                      aria-expanded={conversationMenuOpen}
+                      onClick={() => setConversationMenuOpen((open) => !open)}
+                    >
+                      <MoreVertical size={19} />
+                    </button>
+                    {conversationMenuOpen && (
+                      <div className="chat-conversation__menu">
+                        <button type="button" onClick={() => {
+                          setReportTarget({ type: 'profile', id: activeChat._id });
+                          setConversationMenuOpen(false);
+                        }}>
+                          <Flag size={15} /> Report account
+                        </button>
+                        <button type="button" onClick={blockActiveChat} disabled={isBlocking}>
+                          <Ban size={15} /> {isBlocking ? 'Blocking…' : 'Block account'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="chat-thread">
@@ -505,7 +746,7 @@ export default function DirectChat() {
                   </div>
                 ) : (
                   messages.map((m) => {
-                    const isMe = m.senderId === currentUser._id;
+                    const isMe = String(m.senderId) === String(currentUserId);
                     const timeFormatted = m.createdAt
                       ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                       : '';
@@ -515,11 +756,24 @@ export default function DirectChat() {
                         key={m._id}
                         className={`chat-message ${isMe ? 'chat-message--outgoing' : 'chat-message--incoming'}`}
                       >
-                        <div className={`chat-message__bubble ${m.messageType === 'gif' ? 'chat-message__bubble--gif' : ''}`}>
-                          {m.messageType === 'gif'
-                            ? <img src={m.gifUrl} alt="GIF message" loading="lazy" />
-                            : renderMessageText(m.text || '')}
-                        </div>
+                        {m.deletedForEveryone ? (
+                          <p className="chat-message__deleted">This message was deleted</p>
+                        ) : (
+                          <div className={`chat-message__bubble ${['gif', 'image'].includes(m.messageType) ? 'chat-message__bubble--media' : ''}`}>
+                            {m.messageType === 'gif' ? (
+                              <img src={m.gifUrl} alt="GIF message" loading="lazy" />
+                            ) : m.messageType === 'image' ? (
+                              <a href={m.mediaUrl} target="_blank" rel="noopener noreferrer">
+                                <img src={m.mediaUrl} alt="Image message" loading="lazy" />
+                              </a>
+                            ) : m.messageType === 'voice' ? (
+                              <div className="chat-message__audio">
+                                <audio src={m.mediaUrl} controls preload="metadata" />
+                                <span>Voice message{m.duration ? ` · ${m.duration}s` : ''}</span>
+                              </div>
+                            ) : renderMessageText(m.text || '')}
+                          </div>
+                        )}
 
                         <div className="chat-message__meta">
                           {timeFormatted && (
@@ -533,6 +787,39 @@ export default function DirectChat() {
                                 <Check size={12} className="chat-message__receipt--delivered" title="Delivered" />
                               )}
                             </span>
+                          )}
+                          {!m.deletedForEveryone && (
+                            <div className="chat-message__menu-wrap">
+                              <button
+                                type="button"
+                                className="chat-message__menu-toggle"
+                                aria-label="Message actions"
+                                aria-expanded={messageMenuId === m._id}
+                                onClick={() => setMessageMenuId((id) => id === m._id ? null : m._id)}
+                              >
+                                <MoreHorizontal size={15} />
+                              </button>
+                              {messageMenuId === m._id && (
+                                <div className="chat-message__menu">
+                                  {!isMe && (
+                                    <button type="button" onClick={() => {
+                                      setReportTarget({ type: 'message', id: m._id });
+                                      setMessageMenuId(null);
+                                    }}>
+                                      <Flag size={14} /> Report message
+                                    </button>
+                                  )}
+                                  <button type="button" onClick={() => deleteChatMessage(m, 'for-me')}>
+                                    <Trash2 size={14} /> Delete for me
+                                  </button>
+                                  {isMe && (
+                                    <button type="button" onClick={() => deleteChatMessage(m, 'for-everyone')}>
+                                      <Trash2 size={14} /> Delete for everyone
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           )}
                         </div>
                       </div>
@@ -553,13 +840,30 @@ export default function DirectChat() {
 
               {sendError && <p className="chat-composer__error" role="alert">{sendError}</p>}
               <form onSubmit={handleSendMessage} className="chat-composer">
+                <input
+                  ref={mediaInputRef}
+                  className="chat-composer__file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleImageSelected}
+                  aria-label="Choose image to send"
+                />
+                <button
+                  type="button"
+                  className="chat-composer__emoji-toggle"
+                  aria-label="Share an image"
+                  onClick={() => mediaInputRef.current?.click()}
+                  disabled={isSending || isRecording}
+                >
+                  <ImageIcon size={19} />
+                </button>
                 <div className="chat-composer__emoji-wrap">
                   <button
                     type="button"
                     className="chat-composer__emoji-toggle"
                     aria-label="Choose a GIF"
                     onClick={() => setIsGifPickerOpen(true)}
-                    disabled={isSending}
+                    disabled={isSending || isRecording}
                   >
                     <Film size={19} />
                   </button>
@@ -597,14 +901,25 @@ export default function DirectChat() {
                   aria-label="Write a message"
                   value={input}
                   onChange={handleInputChange}
-                  disabled={isSending}
+                  disabled={isSending || isRecording}
                 />
                 <button
                   type="submit"
                   className="chat-composer__send"
-                  disabled={!input.trim() || isSending}
+                  disabled={!input.trim() || isSending || isRecording}
                 >
                   {isSending ? 'Sending…' : 'Send'}
+                </button>
+                <button
+                  type="button"
+                  className={`chat-composer__voice ${isRecording ? 'chat-composer__voice--recording' : ''}`}
+                  aria-label={isRecording ? 'Stop and send voice message' : 'Record voice message'}
+                  title={isRecording ? `Stop recording (${recordingSeconds}s)` : 'Record voice message'}
+                  onClick={isRecording ? stopVoiceRecording : startVoiceRecording}
+                  disabled={isSending || (!isRecording && !activeChat)}
+                >
+                  {isRecording ? <Square size={16} /> : <Mic size={19} />}
+                  {isRecording && <span>{recordingSeconds}s</span>}
                 </button>
               </form>
               </>
@@ -622,6 +937,9 @@ export default function DirectChat() {
           onSelect={handleSendGif}
           onClose={() => setIsGifPickerOpen(false)}
         />
+      )}
+      {reportTarget && (
+        <ReportDialog target={reportTarget} onClose={() => setReportTarget(null)} />
       )}
     </div>
   );

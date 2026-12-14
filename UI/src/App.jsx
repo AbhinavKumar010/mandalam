@@ -13,6 +13,7 @@ import Terms from './pages/Terms';
 import Admin from './pages/Admin';
 import UserProfile from './pages/UserProfile';
 import PromoteProduct from './pages/PromoteProduct';
+import InstallAppButton from './components/InstallAppButton';
 
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('token');
@@ -27,6 +28,7 @@ const PublicRoute = ({ children }) => {
 export default function App() {
   return (
     <Router>
+      <InstallAppButton />
       <Routes>
         <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
         <Route path="/explore" element={<ProtectedRoute><Explore /></ProtectedRoute>} />

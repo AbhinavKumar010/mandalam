@@ -9,6 +9,15 @@ import './Admin.css';
 const reportContent = (report) => {
   if (report.targetType === 'profile') return report.targetUser?.fullName || `@${report.targetUser?.username || 'unknown user'}`;
   if (report.targetType === 'post') return report.targetPost?.caption || 'Post with no caption';
+  if (report.targetType === 'message') {
+    const message = report.targetMessage;
+    if (!message) return 'Reported message is no longer available';
+    if (message.text) return message.text;
+    if (message.messageType === 'image') return 'Image message';
+    if (message.messageType === 'voice') return 'Voice message';
+    if (message.messageType === 'gif') return 'GIF message';
+    return 'Reported message';
+  }
   const comment = report.targetPost?.comments?.find((item) => item._id === report.targetId);
   return comment?.text || 'Reported comment';
 };
@@ -369,6 +378,16 @@ export default function Admin() {
                   </div>
                   <p className="admin-report__reason">{report.reason.replaceAll('_', ' ')}</p>
                   <p className="admin-report__content">{reportContent(report)}</p>
+                  {report.targetType === 'message' && report.targetMessage?.mediaUrl && (
+                    <a
+                      className="admin-report__media-link"
+                      href={report.targetMessage.mediaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open reported media
+                    </a>
+                  )}
                   <p className="admin-report__meta">
                     Reported by @{report.reporter?.username || 'unknown'} · About @{report.targetUser?.username || 'unknown'}
                   </p>

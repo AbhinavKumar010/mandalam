@@ -25,7 +25,7 @@ const storage = new CloudinaryStorage({
   params: {
     folder: 'chalchitra',
     resource_type: 'auto',
-    allowed_formats: ['jpg', 'png', 'jpeg', 'webp', 'mp4', 'webm'],
+    allowed_formats: ['jpg', 'png', 'jpeg', 'webp', 'mp4', 'webm', 'mp3', 'm4a', 'ogg', 'wav', 'aac'],
   },
 });
 

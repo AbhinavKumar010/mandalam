@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { isAdminUser } from '../config/admin.js';
 import Post from '../models/Post.js';
+import Message from '../models/Message.js';
 import Report from '../models/Report.js';
 import User from '../models/User.js';
 import AdInquiry from '../models/AdInquiry.js';
@@ -114,6 +115,7 @@ export const getAdminReports = async (req, res) => {
             { path: 'comments.user', select: 'username profilePic' },
           ],
         })
+        .populate('targetMessage', 'messageType text mediaUrl mediaMimeType sender recipient createdAt')
         .populate('reviewedBy', 'username')
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -214,6 +216,16 @@ export const removeReportedContent = async (req, res) => {
       if (!comment) return res.status(404).json({ message: 'Reported comment no longer exists' });
       comment.deleteOne();
       await post.save();
+    } else if (report.targetType === 'message') {
+      const message = await Message.findById(report.targetMessage);
+      if (!message) return res.status(404).json({ message: 'Reported message no longer exists' });
+      message.deletedForEveryone = true;
+      await message.save();
+      req.app.get('io').to(message.roomId).emit('message_deleted', {
+        messageId: message._id.toString(),
+        deletedForEveryone: true,
+        userId: '',
+      });
     } else {
       return res.status(400).json({ message: 'Deactivate the reported profile from the profile list' });
     }

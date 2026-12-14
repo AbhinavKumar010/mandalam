@@ -2,11 +2,12 @@ import mongoose from 'mongoose';
 import Post from '../models/Post.js';
 import Report from '../models/Report.js';
 import User from '../models/User.js';
+import Message from '../models/Message.js';
 
 export const createReport = async (req, res) => {
   try {
     const { targetType, targetId, postId, reason, details = '' } = req.body;
-    const supportedTypes = ['post', 'profile', 'comment'];
+    const supportedTypes = ['post', 'profile', 'comment', 'message'];
     const supportedReasons = ['spam', 'harassment', 'hate', 'violence', 'nudity', 'scam', 'other'];
 
     if (
@@ -21,8 +22,19 @@ export const createReport = async (req, res) => {
 
     let targetPost;
     let targetUser;
+    let targetMessage;
     if (targetType === 'profile') {
       targetUser = await User.findById(targetId).select('_id');
+    } else if (targetType === 'message') {
+      targetMessage = await Message.findById(targetId).select('sender recipient');
+      if (!targetMessage) return res.status(404).json({ message: 'Message not found' });
+      if (
+        !targetMessage.sender.equals(req.user._id) &&
+        !targetMessage.recipient.equals(req.user._id)
+      ) {
+        return res.status(403).json({ message: 'You cannot report this message' });
+      }
+      targetUser = await User.findById(targetMessage.sender).select('_id');
     } else {
       if (!mongoose.Types.ObjectId.isValid(targetType === 'post' ? targetId : postId)) {
         return res.status(400).json({ message: 'Invalid post reference' });
@@ -52,6 +64,7 @@ export const createReport = async (req, res) => {
       targetType,
       targetId,
       targetPost: targetPost?._id,
+      targetMessage: targetMessage?._id,
       targetUser: targetUser._id,
       reason,
       details: details.trim(),

@@ -1,6 +1,6 @@
 # PinaXOM
 
-PinaXOM is a photo-sharing app with profile-picture uploads, image and video posts, editable post and reel captions, 24-hour stories, likes, comments, saved posts, sharing, reporting, and real-time direct messages.
+PinaXOM is a photo-sharing app with profile-picture uploads, image and video posts, editable post and reel captions, 24-hour stories with editing, deletion, follower-specific visibility, comments, pause and zoom controls, likes, saved posts, sharing, reporting, and real-time direct messages with image and voice messages, message deletion, reporting, and account blocking. The web app can be installed from supported browsers.
 
 ## Requirements
 

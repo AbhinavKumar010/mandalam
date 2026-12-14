@@ -41,6 +41,11 @@ export const updateSettings = async (req, res) => {
     }
 
     await User.updateOne({ _id: req.user._id }, update);
+    if (field === 'blockedUsers' && action === 'add') {
+      req.app.get('io').to(`user:${userId}`).emit('chat_blocked', {
+        userId: req.user._id.toString(),
+      });
+    }
     const settings = await loadSettings(req.user._id);
     res.status(200).json(settings);
   } catch (error) {

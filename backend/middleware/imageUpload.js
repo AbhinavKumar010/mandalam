@@ -1,10 +1,11 @@
+import multer from 'multer';
 import { profileImageUpload, upload } from '../config/cloudinary.js';
 
 const handleUpload = (uploader, fieldName) => (req, res, next) => {
   uploader.single(fieldName)(req, res, (error) => {
     if (!error) return next();
 
-    console.error('Image upload failed:', error);
+    console.error('Media upload failed:', error);
     const statusCode = error.code === 'LIMIT_FILE_SIZE'
       ? 413
       : error.name === 'MulterError' || error.name === 'Error' ? 400 : 500;
@@ -15,3 +16,28 @@ const handleUpload = (uploader, fieldName) => (req, res, next) => {
 export const uploadMedia = (fieldName) => handleUpload(upload, fieldName);
 
 export const uploadProfileImage = (fieldName) => handleUpload(profileImageUpload, fieldName);
+
+const chatMediaUpload = multer({
+  storage: upload.storage,
+  limits: { fileSize: 15 * 1024 * 1024 },
+  fileFilter: (req, file, callback) => {
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'audio/aac',
+      'audio/mp4',
+      'audio/mpeg',
+      'audio/ogg',
+      'audio/wav',
+      'audio/webm',
+      'audio/x-wav',
+    ];
+    if (!allowedTypes.includes(file.mimetype)) {
+      return callback(new Error('Choose a JPG, PNG, or WebP image or a supported audio recording.'));
+    }
+    callback(null, true);
+  },
+});
+
+export const uploadChatMedia = (fieldName) => handleUpload(chatMediaUpload, fieldName);
