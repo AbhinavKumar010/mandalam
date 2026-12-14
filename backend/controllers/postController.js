@@ -59,9 +59,7 @@ export const createPost = async (req, res) => {
       return res.status(400).json({ message: 'Please upload an image or video' });
     }
     const mediaType = req.file.mimetype.startsWith('video/') ? 'video' : 'image';
-    const mediaUrl = req.file.path.startsWith('http')
-      ? req.file.path
-      : `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
+    const mediaUrl = req.file.path;
     const newPost = new Post({
       caption: req.body.caption || '',
       mediaUrl,

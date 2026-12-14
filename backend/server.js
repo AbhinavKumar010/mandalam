@@ -3,7 +3,6 @@ import http from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import path from 'path';
 import jwt from 'jsonwebtoken';
 import { connectDB } from './config/db.js';
 
@@ -78,7 +77,6 @@ app.set('io', io);
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static(path.resolve('uploads')));
 
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {

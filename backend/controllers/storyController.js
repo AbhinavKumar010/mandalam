@@ -2,10 +2,6 @@ import Story, { STORY_TTL_MS } from '../models/Story.js';
 import User from '../models/User.js';
 import { isValidGiphyUrl } from '../utils/gifUrl.js';
 
-const uploadedImageUrl = (req) => req.file.path.startsWith('http')
-  ? req.file.path
-  : `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
-
 export const getActiveStories = async (req, res) => {
   try {
     const now = new Date();
@@ -46,7 +42,7 @@ export const createStory = async (req, res) => {
 
     const story = await Story.create({
       user: req.user._id,
-      imageUrl: uploadedImageUrl(req),
+      imageUrl: req.file.path,
       gifUrl,
       musicTrack,
       expiresAt: new Date(Date.now() + STORY_TTL_MS),

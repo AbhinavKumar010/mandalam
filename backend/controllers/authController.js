@@ -34,12 +34,9 @@ export const updateProfilePicture = async (req, res) => {
       return res.status(400).json({ message: 'Choose a profile picture to upload' });
     }
 
-    const profilePic = req.file.path.startsWith('http')
-      ? req.file.path
-      : `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
     const user = await User.findByIdAndUpdate(
       req.user._id,
-      { $set: { profilePic } },
+      { $set: { profilePic: req.file.path } },
       { new: true, runValidators: true }
     ).select('profilePic');
 

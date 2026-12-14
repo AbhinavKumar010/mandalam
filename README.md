@@ -7,12 +7,12 @@ PinaXOM is a photo-sharing app with profile-picture uploads, image and video pos
 - Node.js 20.19+ or 22.12+
 - MongoDB running locally, or a MongoDB connection URI
 
-Cloudinary is optional for local development. Without Cloudinary credentials, uploaded images are stored in `backend/uploads/`.
+Cloudinary credentials are required for profile pictures, posts, and story uploads in every environment. Uploaded media is stored in the `chalchitra` Cloudinary folder; local disk uploads are not used.
 
 ## Run Locally
 
 1. Install backend dependencies with `cd backend && npm install`.
-2. Optionally copy `backend/.env.example` to `backend/.env` and set `MONGO_URI`. The default is `mongodb://127.0.0.1:27017/chalchitra`.
+2. Copy `backend/.env.example` to `backend/.env`, set the Cloudinary credentials from your Cloudinary dashboard, and set `MONGO_URI`. The default is `mongodb://127.0.0.1:27017/chalchitra`.
 3. Start the API with `npm run dev` from `backend/`.
 4. In another terminal, install frontend dependencies with `cd UI && npm install`.
 5. Optionally copy `UI/.env.example` to `UI/.env` and set `VITE_API_URL` if the API is not at `http://localhost:5000/api`.
@@ -34,8 +34,6 @@ New registrations must accept the current Terms of Service. The included terms a
 ### Use on another device on your Wi-Fi
 
 Open `http://<computer-LAN-IP>:5173` on the other device while both devices are on the same network. Keep the backend and Vite running, and allow ports `5000` and `5173` through the computer's firewall. Development API and Socket.IO requests use the same hostname as the web app. If `UI/.env` sets `VITE_API_URL`, set it to `http://<computer-LAN-IP>:5000/api` for LAN testing.
-
-Local development uploads are stored in `backend/uploads/`, so the backend computer must remain on and reachable. For durable media on a deployed app, configure Cloudinary and run the backend with `NODE_ENV=production`.
 
 For production, configure a strong `JWT_SECRET`, `MONGO_URI`, and the Cloudinary credentials in `backend/.env`. Set `VITE_API_URL` to the deployed API's `/api` URL before building the frontend.
 "# mandalam"
