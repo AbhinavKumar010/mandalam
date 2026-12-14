@@ -158,5 +158,5 @@ app.use((err, req, res, next) => {
 // Server Initialization
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Chalchitra server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+  console.log(`PinaXOM server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
 });

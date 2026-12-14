@@ -133,7 +133,7 @@ export default function ShareToFriendsDialog({ post, mediaLabel = 'post', onClos
                 <Avatar src={user.profilePic} name={user.username} alt={user.username} className="share-dialog__avatar" />
                 <span className="share-dialog__user-info">
                   <strong>@{user.username}</strong>
-                  <small>{user.fullName || 'Chalchitra member'}</small>
+                  <small>{user.fullName || 'PinaXOM member'}</small>
                 </span>
                 {isSent ? <span className="share-dialog__sent">Sent</span> : isSelected && <Check size={18} />}
               </button>

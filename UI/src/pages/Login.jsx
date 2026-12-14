@@ -68,7 +68,7 @@ export default function Login() {
       <div className="login-page__card">
         {/* Instagram Wordmark Logo */}
         <h1 className="login-page__brand">
-          Chalchitra
+          PinaXOM
         </h1>
 
         {location.state?.message && <div className="login-page__notice" role="status">{location.state.message}</div>}

@@ -52,7 +52,7 @@ export default function Register() {
   return (
     <div className="register-page">
       <div className="register-page__card">
-        <h1 className="register-page__brand">Chalchitra</h1>
+        <h1 className="register-page__brand">PinaXOM</h1>
         <p className="register-page__intro">
           Sign up to see photos and videos from your friends.
         </p>

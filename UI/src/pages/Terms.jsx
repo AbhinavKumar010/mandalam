@@ -66,9 +66,9 @@ export default function Terms() {
     <main className="terms-page">
       <article className="terms-card">
         <Link to={isLoggedIn ? '/' : '/register'} className="terms-back">
-          {isLoggedIn ? 'Back to Chalchitra' : 'Back to sign up'}
+          {isLoggedIn ? 'Back to PinaXOM' : 'Back to sign up'}
         </Link>
-        <p className="terms-eyebrow">CHALCHITRA</p>
+        <p className="terms-eyebrow">PINAXOM</p>
         <h1>Terms of Service</h1>
         {terms?.effectiveAt && (
           <p className="terms-updated">Effective {new Date(terms.effectiveAt).toLocaleDateString()}</p>

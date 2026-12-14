@@ -11,8 +11,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'pwa-icon.svg'],
       manifest: {
-        name: 'Chalchitra',
-        short_name: 'Chalchitra',
+        name: 'PinaXOM',
         description: 'Share photos and moments with your community.',
         theme_color: '#244c3c',
         background_color: '#f5f7f4',

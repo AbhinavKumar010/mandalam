@@ -30,7 +30,7 @@ export default function Sidebar({ onOpenCreateModal }) {
       {/* Primary Sidebar (Hidden on mobile via 'hidden md:flex') */}
       <aside className="sidebar">
         <div>
-          <h1 className="sidebar__brand">Chalchitra</h1>
+          <h1 className="sidebar__brand">PinaXOM</h1>
           <nav className="sidebar__nav">
             {/* Search Button (Toggles Drawer) */}
             <button

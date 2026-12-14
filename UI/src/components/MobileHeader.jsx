@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 export default function MobileHeader() {
   return (
     <header className="mobile-header">
-      <h1 className="mobile-header__brand">Chalchitra</h1>
+      <h1 className="mobile-header__brand">PinaXOM</h1>
       <div className="mobile-header__actions">
         <Link to="/explore" aria-label="Explore" className="mobile-header__link">
           <Search size={22} />
