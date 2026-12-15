@@ -1,7 +1,7 @@
 {
   "name": "PinaXOM",
   "short_name": "PinaXOM",
-  "description": "Share photos and moments with your community.",
+  "description": "Share photos, short videos, and stories; message friends and choose who sees your moments.",
   "theme_color": "#6554e8",
   "background_color": "#faf8ff",
   "display": "standalone",

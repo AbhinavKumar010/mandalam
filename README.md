@@ -39,5 +39,5 @@ For production, configure a strong `JWT_SECRET`, `MONGO_URI`, and the Cloudinary
 
 ### Search engine visibility
 
-The public landing page is available at `/`; authenticated app areas are excluded from crawling. After deploying to `https://pinaxom.vercel.app`, add that URL as a property in Google Search Console, complete Google's ownership verification, and submit `https://pinaxom.vercel.app/sitemap.xml`. Search engines control when pages are indexed and which descriptions appear in results.
+The public landing page is available at `/`; authenticated app areas are excluded from crawling. The home page provides the PinaXOM site name, description, canonical URL, app icon, and structured data for search engines. After deploying to `https://pinaxom.vercel.app`, add that URL as a property in Google Search Console, complete Google's ownership verification, submit `https://pinaxom.vercel.app/sitemap.xml`, and request indexing for the home page. Google chooses when to show the site and may rewrite titles, descriptions, or sitelinks; these cannot be guaranteed by metadata.
 "# mandalam"
