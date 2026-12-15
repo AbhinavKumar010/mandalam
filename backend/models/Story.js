@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 export const STORY_TTL_MS = 24 * 60 * 60 * 1000;
+export const STORY_MUSIC_TRACKS = ['', 'calm', 'dreamy', 'upbeat', 'lofi', 'sunset', 'focus', 'playful', 'ambient'];
 
 const storySchema = new mongoose.Schema(
   {
@@ -8,7 +9,10 @@ const storySchema = new mongoose.Schema(
     imageUrl: { type: String, required: true },
     text: { type: String, maxlength: 120, default: '' },
     gifUrl: { type: String, default: '' },
-    musicTrack: { type: String, enum: ['', 'calm', 'dreamy', 'upbeat'], default: '' },
+    musicTrack: { type: String, enum: STORY_MUSIC_TRACKS, default: '' },
+    gifX: { type: Number, min: 0, max: 100, default: 50 },
+    gifY: { type: Number, min: 0, max: 100, default: 50 },
+    gifScale: { type: Number, min: 0.5, max: 3, default: 1 },
     likes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     hiddenFrom: {
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],

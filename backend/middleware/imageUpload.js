@@ -1,5 +1,5 @@
 import multer from 'multer';
-import { profileImageUpload, upload } from '../config/cloudinary.js';
+import { profileImageUpload, UnsupportedMediaTypeError, upload } from '../config/cloudinary.js';
 
 const handleUpload = (uploader, fieldName) => (req, res, next) => {
   uploader.single(fieldName)(req, res, (error) => {
@@ -8,7 +8,7 @@ const handleUpload = (uploader, fieldName) => (req, res, next) => {
     console.error('Media upload failed:', error);
     const statusCode = error.code === 'LIMIT_FILE_SIZE'
       ? 413
-      : error.name === 'MulterError' || error.name === 'Error' ? 400 : 500;
+      : error instanceof multer.MulterError || error instanceof UnsupportedMediaTypeError ? 400 : 502;
     return res.status(statusCode).json({ message: error.message || 'Media upload failed' });
   });
 };
@@ -34,7 +34,7 @@ const chatMediaUpload = multer({
       'audio/x-wav',
     ];
     if (!allowedTypes.includes(file.mimetype)) {
-      return callback(new Error('Choose a JPG, PNG, or WebP image or a supported audio recording.'));
+      return callback(new UnsupportedMediaTypeError('Choose a JPG, PNG, or WebP image or a supported audio recording.'));
     }
     callback(null, true);
   },

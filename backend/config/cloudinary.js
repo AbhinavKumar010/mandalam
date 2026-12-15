@@ -4,6 +4,8 @@ import multer from 'multer';
 import dotenv from 'dotenv';
 dotenv.config();
 
+export class UnsupportedMediaTypeError extends Error {}
+
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
@@ -35,7 +37,7 @@ export const upload = multer({
   fileFilter: (req, file, callback) => {
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'];
     if (!allowedTypes.includes(file.mimetype)) {
-      return callback(new Error('Choose a JPG, PNG, WebP, MP4, or WebM file.'));
+      return callback(new UnsupportedMediaTypeError('Choose a JPG, PNG, WebP, MP4, or WebM file.'));
     }
     callback(null, true);
   },
@@ -47,7 +49,7 @@ export const profileImageUpload = multer({
   fileFilter: (req, file, callback) => {
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowedTypes.includes(file.mimetype)) {
-      return callback(new Error('Choose a JPG, PNG, or WebP profile picture.'));
+      return callback(new UnsupportedMediaTypeError('Choose a JPG, PNG, or WebP profile picture.'));
     }
     callback(null, true);
   },

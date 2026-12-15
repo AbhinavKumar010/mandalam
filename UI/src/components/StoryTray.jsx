@@ -385,12 +385,15 @@ const StoryTray = forwardRef(function StoryTray({ onStoriesChange, showTray = tr
     setUploadProgress('');
   };
 
-  const saveEditedStory = async (image, gifUrl, musicTrack, text, storyId) => {
+  const saveEditedStory = async (image, gifUrl, musicTrack, text, storyId, gifTransform) => {
     const formData = new FormData();
     if (image) formData.append('image', image);
     formData.append('text', text);
     formData.append('gifUrl', gifUrl);
     formData.append('musicTrack', musicTrack);
+    formData.append('gifX', String(gifTransform.x));
+    formData.append('gifY', String(gifTransform.y));
+    formData.append('gifScale', String(gifTransform.scale));
     setUploading(true);
     setUploadProgress(storyId ? 'Saving Story changes…' : 'Sharing your Story…');
     try {
@@ -645,7 +648,16 @@ const StoryTray = forwardRef(function StoryTray({ onStoriesChange, showTray = tr
               <p className="story-viewer__text">{activeStory.text}</p>
             )}
             {activeStory.gifUrl && (
-              <img src={activeStory.gifUrl} alt="Story GIF" className="story-viewer__gif" />
+              <img
+                src={activeStory.gifUrl}
+                alt="Story GIF"
+                className="story-viewer__gif"
+                style={{
+                  left: `${activeStory.gifX ?? 50}%`,
+                  top: `${activeStory.gifY ?? 50}%`,
+                  transform: `translate(-50%, -50%) scale(${activeStory.gifScale ?? 1})`,
+                }}
+              />
             )}
             {commentsOpen && (
               <section className="story-viewer__comments" aria-label="Story comments">

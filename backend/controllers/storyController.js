@@ -1,7 +1,23 @@
 import mongoose from 'mongoose';
-import Story, { STORY_TTL_MS } from '../models/Story.js';
+import Story, { STORY_MUSIC_TRACKS, STORY_TTL_MS } from '../models/Story.js';
 import User from '../models/User.js';
 import { isValidGiphyUrl } from '../utils/gifUrl.js';
+
+const parseStoryGifTransform = (body, fallback = { x: 50, y: 50, scale: 1 }) => {
+  const transform = {
+    x: body.gifX === undefined ? fallback.x : Number(body.gifX),
+    y: body.gifY === undefined ? fallback.y : Number(body.gifY),
+    scale: body.gifScale === undefined ? fallback.scale : Number(body.gifScale),
+  };
+  if (
+    !Number.isFinite(transform.x) || transform.x < 0 || transform.x > 100 ||
+    !Number.isFinite(transform.y) || transform.y < 0 || transform.y > 100 ||
+    !Number.isFinite(transform.scale) || transform.scale < 0.5 || transform.scale > 3
+  ) {
+    return null;
+  }
+  return transform;
+};
 
 export const getActiveStories = async (req, res) => {
   try {
@@ -112,8 +128,12 @@ export const createStory = async (req, res) => {
       return res.status(400).json({ message: 'Choose a GIF from the GIPHY picker' });
     }
     const musicTrack = typeof req.body?.musicTrack === 'string' ? req.body.musicTrack : '';
-    if (!['', 'calm', 'dreamy', 'upbeat'].includes(musicTrack)) {
+    if (!STORY_MUSIC_TRACKS.includes(musicTrack)) {
       return res.status(400).json({ message: 'Choose a supported background music track' });
+    }
+    const gifTransform = parseStoryGifTransform(req.body || {});
+    if (!gifTransform) {
+      return res.status(400).json({ message: 'GIF placement values are invalid' });
     }
 
     const story = await Story.create({
@@ -122,6 +142,9 @@ export const createStory = async (req, res) => {
       text,
       gifUrl,
       musicTrack,
+      gifX: gifTransform.x,
+      gifY: gifTransform.y,
+      gifScale: gifTransform.scale,
       expiresAt: new Date(Date.now() + STORY_TTL_MS),
     });
     await story.populate('user', 'username profilePic');
@@ -244,13 +267,28 @@ export const updateStory = async (req, res) => {
       story.gifUrl = req.body.gifUrl;
     }
     if (req.body?.musicTrack !== undefined) {
-      if (!['', 'calm', 'dreamy', 'upbeat'].includes(req.body.musicTrack)) {
+      if (!STORY_MUSIC_TRACKS.includes(req.body.musicTrack)) {
         return res.status(400).json({ message: 'Choose a supported background music track' });
       }
       story.musicTrack = req.body.musicTrack;
     }
+    const hasGifTransform = ['gifX', 'gifY', 'gifScale'].some((key) => req.body?.[key] !== undefined);
+    if (hasGifTransform) {
+      const gifTransform = parseStoryGifTransform(req.body, {
+        x: story.gifX,
+        y: story.gifY,
+        scale: story.gifScale,
+      });
+      if (!gifTransform) {
+        return res.status(400).json({ message: 'GIF placement values are invalid' });
+      }
+      story.gifX = gifTransform.x;
+      story.gifY = gifTransform.y;
+      story.gifScale = gifTransform.scale;
+    }
     if (req.file) story.imageUrl = req.file.path;
-    if (!req.file && req.body?.text === undefined && req.body?.gifUrl === undefined && req.body?.musicTrack === undefined) {
+    if (!req.file && req.body?.text === undefined && req.body?.gifUrl === undefined &&
+      req.body?.musicTrack === undefined && !hasGifTransform) {
       return res.status(400).json({ message: 'Make a change before saving your story' });
     }
 

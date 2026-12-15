@@ -6,6 +6,11 @@ import { processImageFile } from '../utils/mediaEditor';
 import './StoryComposer.css';
 
 const stickers = ['❤️', '✨', '🔥', '🎉', '😍', '🌟'];
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const distanceBetween = (first, second) => Math.hypot(
+  first.x - second.x,
+  first.y - second.y,
+);
 
 const imageFromFile = (file) => new Promise((resolve, reject) => {
   const image = new Image();
@@ -28,9 +33,15 @@ export default function StoryComposer({ file, story, onSave, onClose }) {
   ));
   const [text, setText] = useState(() => story?.text || '');
   const [sticker, setSticker] = useState('');
+  const [stickerTransform, setStickerTransform] = useState({ x: 50, y: 25, scale: 1 });
   const [gif, setGif] = useState(() => (
     story?.gifUrl ? { url: story.gifUrl, title: 'Story GIF' } : null
   ));
+  const [gifTransform, setGifTransform] = useState(() => ({
+    x: story?.gifX ?? 50,
+    y: story?.gifY ?? 50,
+    scale: story?.gifScale ?? 1,
+  }));
   const [musicTrack, setMusicTrack] = useState(() => story?.musicTrack || '');
   const [gifPickerOpen, setGifPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -40,6 +51,105 @@ export default function StoryComposer({ file, story, onSave, onClose }) {
   ));
   const canvasRef = useRef(null);
   const drawingRef = useRef(false);
+  const stageRef = useRef(null);
+  const overlayPointersRef = useRef(new Map());
+  const overlayGestureRef = useRef(null);
+  const overlayTransformsRef = useRef({
+    sticker: { x: 50, y: 25, scale: 1 },
+    gif: {
+      x: story?.gifX ?? 50,
+      y: story?.gifY ?? 50,
+      scale: story?.gifScale ?? 1,
+    },
+  });
+
+  const updateOverlayTransform = (type, transform) => {
+    const boundedTransform = {
+      x: clamp(transform.x, 0, 100),
+      y: clamp(transform.y, 0, 100),
+      scale: clamp(transform.scale, 0.5, 3),
+    };
+    overlayTransformsRef.current[type] = boundedTransform;
+    if (type === 'sticker') setStickerTransform(boundedTransform);
+    else setGifTransform(boundedTransform);
+  };
+
+  const handleOverlayPointerDown = (type, event) => {
+    if (overlayGestureRef.current && overlayGestureRef.current.type !== type) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    overlayPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    const pointers = Array.from(overlayPointersRef.current.values());
+    const transform = overlayTransformsRef.current[type];
+    if (pointers.length === 1) {
+      overlayGestureRef.current = {
+        type,
+        mode: 'drag',
+        startPoint: pointers[0],
+        startTransform: transform,
+      };
+    } else if (pointers.length === 2) {
+      overlayGestureRef.current = {
+        type,
+        mode: 'pinch',
+        startCenter: {
+          x: (pointers[0].x + pointers[1].x) / 2,
+          y: (pointers[0].y + pointers[1].y) / 2,
+        },
+        startDistance: distanceBetween(pointers[0], pointers[1]),
+        startTransform: transform,
+      };
+    }
+  };
+
+  const handleOverlayPointerMove = (event) => {
+    if (!overlayPointersRef.current.has(event.pointerId)) return;
+    overlayPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const gesture = overlayGestureRef.current;
+    const stage = stageRef.current;
+    if (!gesture || !stage) return;
+
+    const bounds = stage.getBoundingClientRect();
+    const pointers = Array.from(overlayPointersRef.current.values());
+    let transform;
+    if (gesture.mode === 'pinch' && pointers.length >= 2) {
+      const center = {
+        x: (pointers[0].x + pointers[1].x) / 2,
+        y: (pointers[0].y + pointers[1].y) / 2,
+      };
+      transform = {
+        x: gesture.startTransform.x + ((center.x - gesture.startCenter.x) / bounds.width) * 100,
+        y: gesture.startTransform.y + ((center.y - gesture.startCenter.y) / bounds.height) * 100,
+        scale: gesture.startTransform.scale * (
+          distanceBetween(pointers[0], pointers[1]) / Math.max(gesture.startDistance, 1)
+        ),
+      };
+    } else if (gesture.mode === 'drag' && pointers.length === 1) {
+      transform = {
+        x: gesture.startTransform.x + ((pointers[0].x - gesture.startPoint.x) / bounds.width) * 100,
+        y: gesture.startTransform.y + ((pointers[0].y - gesture.startPoint.y) / bounds.height) * 100,
+        scale: gesture.startTransform.scale,
+      };
+    }
+    if (transform) updateOverlayTransform(gesture.type, transform);
+  };
+
+  const handleOverlayPointerEnd = (event) => {
+    overlayPointersRef.current.delete(event.pointerId);
+    const gesture = overlayGestureRef.current;
+    const remainingPointer = Array.from(overlayPointersRef.current.values())[0];
+    if (gesture && remainingPointer) {
+      overlayGestureRef.current = {
+        type: gesture.type,
+        mode: 'drag',
+        startPoint: remainingPointer,
+        startTransform: overlayTransformsRef.current[gesture.type],
+      };
+    } else {
+      overlayGestureRef.current = null;
+    }
+  };
 
   useEffect(() => {
     if (!replacementFile) {
@@ -142,10 +252,14 @@ export default function StoryComposer({ file, story, onSave, onClose }) {
           context.drawImage(canvasRef.current, 0, 0, canvas.width, canvas.height);
         }
         if (sticker) {
-          context.font = `${Math.round(canvas.width * 0.16)}px sans-serif`;
+          context.font = `${Math.round(canvas.width * 0.16 * stickerTransform.scale)}px sans-serif`;
           context.textAlign = 'center';
           context.textBaseline = 'middle';
-          context.fillText(sticker, canvas.width / 2, canvas.height * 0.25);
+          context.fillText(
+            sticker,
+            canvas.width * stickerTransform.x / 100,
+            canvas.height * stickerTransform.y / 100,
+          );
         }
 
         const blob = await new Promise((resolve, reject) => {
@@ -161,7 +275,7 @@ export default function StoryComposer({ file, story, onSave, onClose }) {
         );
       }
 
-      await onSave(editedFile, gif?.url || '', musicTrack, text.trim(), story?._id);
+      await onSave(editedFile, gif?.url || '', musicTrack, text.trim(), story?._id, gifTransform);
       onClose();
     } catch (requestError) {
       setError(requestError.response?.data?.message || requestError.message || 'Could not create this story.');
@@ -180,7 +294,7 @@ export default function StoryComposer({ file, story, onSave, onClose }) {
           <h2 id="story-editor-title">{story ? 'Edit your Story' : 'Create your Story'}</h2>
           <button type="button" onClick={onClose} disabled={saving} aria-label="Close Story editor"><X size={20} /></button>
         </header>
-        <div className="story-editor__stage">
+        <div className="story-editor__stage" ref={stageRef}>
           {previewUrl && <img src={previewUrl} alt="Story preview" />}
           {canEditImage && (
             <canvas
@@ -195,9 +309,43 @@ export default function StoryComposer({ file, story, onSave, onClose }) {
             />
           )}
           {text && <span className="story-editor__text">{text}</span>}
-          {sticker && <span className="story-editor__sticker">{sticker}</span>}
-          {gif && <img className="story-editor__gif" src={gif.url} alt={gif.title} />}
-          {canEditImage && <span className="story-editor__draw-hint">Draw on the photo</span>}
+          {sticker && (
+            <span
+              className="story-editor__sticker"
+              style={{
+                left: `${stickerTransform.x}%`,
+                top: `${stickerTransform.y}%`,
+                transform: `translate(-50%, -50%) scale(${stickerTransform.scale})`,
+              }}
+              onPointerDown={(event) => handleOverlayPointerDown('sticker', event)}
+              onPointerMove={handleOverlayPointerMove}
+              onPointerUp={handleOverlayPointerEnd}
+              onPointerCancel={handleOverlayPointerEnd}
+            >
+              {sticker}
+            </span>
+          )}
+          {gif && (
+            <img
+              className="story-editor__gif"
+              src={gif.url}
+              alt={gif.title}
+              style={{
+                left: `${gifTransform.x}%`,
+                top: `${gifTransform.y}%`,
+                transform: `translate(-50%, -50%) scale(${gifTransform.scale})`,
+              }}
+              onPointerDown={(event) => handleOverlayPointerDown('gif', event)}
+              onPointerMove={handleOverlayPointerMove}
+              onPointerUp={handleOverlayPointerEnd}
+              onPointerCancel={handleOverlayPointerEnd}
+            />
+          )}
+          {canEditImage && (
+            <span className="story-editor__draw-hint">
+              Draw on the photo. Drag GIFs or emoji; pinch to resize.
+            </span>
+          )}
         </div>
         <div className="story-editor__controls">
           {story && (
@@ -210,6 +358,7 @@ export default function StoryComposer({ file, story, onSave, onClose }) {
                   onClick={() => {
                     setReplacementFile(null);
                     setSticker('');
+                    setStickerTransform({ x: 50, y: 25, scale: 1 });
                     clearDrawing();
                   }}
                 >
@@ -246,6 +395,11 @@ export default function StoryComposer({ file, story, onSave, onClose }) {
                 <option value="calm">Calm — soft tones</option>
                 <option value="dreamy">Dreamy — ambient tones</option>
                 <option value="upbeat">Upbeat — bright tones</option>
+                <option value="lofi">Lo-fi — mellow beats</option>
+                <option value="sunset">Sunset — warm tones</option>
+                <option value="focus">Focus — gentle pulse</option>
+                <option value="playful">Playful — bright notes</option>
+                <option value="ambient">Ambient — slow waves</option>
               </select>
               <span>Original, synthesized loops created in the app.</span>
             </label>
@@ -270,6 +424,7 @@ export default function StoryComposer({ file, story, onSave, onClose }) {
         <GifPicker
           onSelect={(selectedGif) => {
             setGif(selectedGif);
+            setGifTransform({ x: 50, y: 50, scale: 1 });
             setGifPickerOpen(false);
           }}
           onClose={() => setGifPickerOpen(false)}
