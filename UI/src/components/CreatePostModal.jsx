@@ -1,10 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './CreatePostModal.css';
-import { Camera, Image as ImageIcon, Square, Video, X, RotateCw, FlipHorizontal, Film } from 'lucide-react';
+import { Camera, Image as ImageIcon, Square, Video, X, RotateCw, FlipHorizontal, Film, RefreshCw } from 'lucide-react';
 import API from '../api/axios';
 import GifPicker from './GifPicker';
-import { processImageFile, processVideoFile } from '../utils/mediaEditor';
+import { processImageFile, processVideoFile, readVideoDuration } from '../utils/mediaEditor';
 
+const builtInFilters = [
+  { label: 'Original', value: 'none' },
+  { label: 'Vivid', value: 'saturate(1.35) contrast(1.05)' },
+  { label: 'Warm', value: 'sepia(0.2) saturate(1.1)' },
+  { label: 'Mono', value: 'grayscale(1)' },
+  { label: 'Cool', value: 'hue-rotate(15deg) saturate(1.15)' },
+];
 const initialImageEdits = {
   rotation: 0,
   flip: false,
@@ -30,9 +37,12 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
   const [error, setError] = useState('');
   const [gifPickerOpen, setGifPickerOpen] = useState(false);
   const [imageEdits, setImageEdits] = useState(initialImageEdits);
-  const [videoEdits, setVideoEdits] = useState({ trimStart: 0, trimEnd: 0, duration: 0, aspectRatio: 'original', mute: false });
+  const [videoEdits, setVideoEdits] = useState({ trimStart: 0, trimEnd: 0, duration: 0, aspectRatio: 'original', mute: false, filter: 'none' });
   const [videoDurationReady, setVideoDurationReady] = useState(false);
   const [processingMessage, setProcessingMessage] = useState('');
+  const [cameraFacing, setCameraFacing] = useState('environment');
+  const [cameraFilter, setCameraFilter] = useState('none');
+  const [cameraSwitching, setCameraSwitching] = useState(false);
   const isOpenRef = useRef(isOpen);
   const cameraVideoRef = useRef(null);
   const streamRef = useRef(null);
@@ -41,6 +51,10 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
   const discardRecordingRef = useRef(false);
   const recordingTimeoutRef = useRef(null);
   const recordingLimitReachedRef = useRef(false);
+  const recordingFrameRef = useRef(null);
+  const recordingOutputStreamRef = useRef(null);
+  const recordingStartedAtRef = useRef(0);
+  const recordedDurationRef = useRef(null);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -84,11 +98,12 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
   };
 
   const setSelectedMedia = (selected) => {
+    recordedDurationRef.current = null;
     setFile(selected);
     setSelectedGif(null);
     setPreview(URL.createObjectURL(selected));
     setImageEdits(initialImageEdits);
-    setVideoEdits({ trimStart: 0, trimEnd: 0, duration: 0, aspectRatio: 'original', mute: false });
+    setVideoEdits({ trimStart: 0, trimEnd: 0, duration: 0, aspectRatio: 'original', mute: false, filter: 'none' });
     setVideoDurationReady(!selected.type.startsWith('video/'));
     setProcessingMessage('');
   };
@@ -131,7 +146,7 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
     setSelectedGif(null);
     setPreview(null);
     setImageEdits(initialImageEdits);
-    setVideoEdits({ trimStart: 0, trimEnd: 0, duration: 0, aspectRatio: 'original', mute: false });
+    setVideoEdits({ trimStart: 0, trimEnd: 0, duration: 0, aspectRatio: 'original', mute: false, filter: 'none' });
     setVideoDurationReady(false);
   };
 
@@ -144,7 +159,7 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
+        video: { facingMode: { ideal: cameraFacing } },
         audio: true,
       });
       if (!isOpenRef.current) {
@@ -157,8 +172,39 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
       setPreview(null);
       setVideoDurationReady(false);
       setCameraActive(true);
+      setCameraFilter('none');
     } catch {
       setError('Could not access your camera or microphone. Check browser permissions and try again.');
+    }
+  };
+
+  const switchCamera = async () => {
+    if (!streamRef.current || isRecording || cameraSwitching) return;
+    const nextFacing = cameraFacing === 'environment' ? 'user' : 'environment';
+    setCameraSwitching(true);
+    setError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { exact: nextFacing } },
+        audio: true,
+      });
+      if (!isOpenRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = stream;
+      if (cameraVideoRef.current) {
+        cameraVideoRef.current.srcObject = stream;
+        cameraVideoRef.current.play().catch(() => {
+          setError('Could not start the camera preview.');
+        });
+      }
+      setCameraFacing(nextFacing);
+    } catch {
+      setError('Could not switch cameras. Check that the other camera is available and permitted.');
+    } finally {
+      setCameraSwitching(false);
     }
   };
 
@@ -172,18 +218,55 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
         'video/webm',
         'video/mp4',
       ].find((type) => MediaRecorder.isTypeSupported(type));
-      const recorder = mimeType
-        ? new MediaRecorder(streamRef.current, { mimeType })
-        : new MediaRecorder(streamRef.current);
+      let recordingStream = streamRef.current;
+      let canvasStream = null;
+      let canvasContext = null;
+      let recorder;
+      if (cameraFilter !== 'none') {
+        const video = cameraVideoRef.current;
+        if (!video?.videoWidth || !video.videoHeight || !HTMLCanvasElement.prototype.captureStream) {
+          setError('Camera filters are not supported by this browser. Choose Original or try another browser.');
+          return;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvasContext = canvas.getContext('2d');
+        if (!canvasContext || !('filter' in canvasContext)) {
+          setError('Camera filters are not supported by this browser. Choose Original or try another browser.');
+          return;
+        }
+        canvasStream = canvas.captureStream(30);
+        recordingStream = new MediaStream([
+          ...canvasStream.getVideoTracks(),
+          ...streamRef.current.getAudioTracks(),
+        ]);
+        recordingOutputStreamRef.current = canvasStream;
+        const drawFilteredFrame = () => {
+          if (recorder?.state !== 'recording') return;
+          canvasContext.filter = cameraFilter;
+          canvasContext.drawImage(video, 0, 0, canvas.width, canvas.height);
+          recordingFrameRef.current = requestAnimationFrame(drawFilteredFrame);
+        };
+        recordingFrameRef.current = requestAnimationFrame(drawFilteredFrame);
+      }
+      recorder = mimeType
+        ? new MediaRecorder(recordingStream, { mimeType })
+        : new MediaRecorder(recordingStream);
 
       recordingChunksRef.current = [];
       discardRecordingRef.current = false;
       recordingLimitReachedRef.current = false;
+      recordingStartedAtRef.current = performance.now();
       recorder.ondataavailable = (event) => {
         if (event.data.size) recordingChunksRef.current.push(event.data);
       };
       recorder.onstop = () => {
         clearTimeout(recordingTimeoutRef.current);
+        if (recordingFrameRef.current !== null) cancelAnimationFrame(recordingFrameRef.current);
+        recordingFrameRef.current = null;
+        recordingOutputStreamRef.current?.getTracks().forEach((track) => track.stop());
+        recordingOutputStreamRef.current = null;
         setIsRecording(false);
         if (discardRecordingRef.current) {
           discardRecordingRef.current = false;
@@ -199,7 +282,18 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
         if (recordedVideo.size > 100 * 1024 * 1024) {
           setError('Video must be 100 MB or smaller. Record a shorter clip and try again.');
         } else if (recordedVideo.size) {
+          const duration = Math.max(0.1, (performance.now() - recordingStartedAtRef.current) / 1000);
           setSelectedMedia(recordedVideo);
+          recordedDurationRef.current = duration;
+          setVideoEdits({
+            trimStart: 0,
+            trimEnd: Math.min(duration, 60),
+            duration,
+            aspectRatio: 'original',
+            mute: false,
+            filter: 'none',
+          });
+          setVideoDurationReady(true);
           setError(recordingLimitReachedRef.current ? 'Recording reached the 1-minute limit and is ready to share.' : '');
         } else {
           setError('The recording was empty. Please try again.');
@@ -217,6 +311,10 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
         }
       }, 59_900);
     } catch {
+      if (recordingFrameRef.current !== null) cancelAnimationFrame(recordingFrameRef.current);
+      recordingFrameRef.current = null;
+      recordingOutputStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordingOutputStreamRef.current = null;
       setError('Could not start recording. Please try again.');
     }
   };
@@ -255,7 +353,7 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
         } else {
           const hasVideoEdits = videoEdits.trimStart > 0 ||
             (videoEdits.duration && videoEdits.trimEnd < videoEdits.duration) ||
-            videoEdits.aspectRatio !== 'original' || videoEdits.mute;
+            videoEdits.aspectRatio !== 'original' || videoEdits.mute || videoEdits.filter !== 'none';
           if (hasVideoEdits) {
             setProcessingMessage('Processing edited video…');
             uploadFile = await processVideoFile(file, videoEdits);
@@ -312,8 +410,30 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
 
           {cameraActive ? (
             <div className="create-post__camera-preview">
-              <video ref={cameraVideoRef} autoPlay muted playsInline className="create-post__camera-feed" />
+              <video
+                ref={cameraVideoRef}
+                autoPlay
+                muted
+                playsInline
+                className="create-post__camera-feed"
+                style={{ filter: cameraFilter === 'none' ? undefined : cameraFilter }}
+              />
               <div className="create-post__record-bar">
+                <button
+                  type="button"
+                  onClick={switchCamera}
+                  disabled={isRecording || cameraSwitching}
+                  aria-label={`Switch to ${cameraFacing === 'environment' ? 'front' : 'back'} camera`}
+                  className="create-post__camera-switch"
+                >
+                  <RefreshCw size={17} />
+                </button>
+                <label className="create-post__camera-filter">
+                  Filter
+                  <select value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value)} disabled={isRecording}>
+                    {builtInFilters.map((filter) => <option key={filter.value} value={filter.value}>{filter.label}</option>)}
+                  </select>
+                </label>
                 <button
                   type="button"
                   onClick={isRecording ? stopRecording : startRecording}
@@ -340,9 +460,11 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
                   src={preview}
                   controls
                   playsInline
-                  onLoadedMetadata={(event) => {
-                    const duration = event.currentTarget.duration;
-                    if (!Number.isFinite(duration) || duration <= 0) {
+                  style={{ filter: videoEdits.filter === 'none' ? undefined : videoEdits.filter }}
+                  onLoadedMetadata={async (event) => {
+                    const video = event.currentTarget;
+                    const duration = recordedDurationRef.current || await readVideoDuration(video);
+                    if (!duration) {
                       setError('Could not read the video duration. Choose another video.');
                       setVideoDurationReady(false);
                       return;
@@ -410,10 +532,7 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
               </div>
               <label className="create-post__tool-select">Filter
                 <select value={imageEdits.filter} onChange={(event) => setImageEdits((current) => ({ ...current, filter: event.target.value }))}>
-                  <option value="none">Original</option>
-                  <option value="saturate(1.35) contrast(1.05)">Vivid</option>
-                  <option value="sepia(0.2) saturate(1.1)">Warm</option>
-                  <option value="grayscale(1)">Mono</option>
+                  {builtInFilters.map((filter) => <option key={filter.value} value={filter.value}>{filter.label}</option>)}
                 </select>
               </label>
               <label className="create-post__range">Brightness <input type="range" min="60" max="140" value={imageEdits.brightness} onChange={(event) => setImageEdits((current) => ({ ...current, brightness: Number(event.target.value) }))} /></label>
@@ -460,7 +579,12 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }) {
                   Mute audio
                 </label>
               </div>
-              <p className="create-post__tool-note">Posts and Reels are limited to 1:00. Longer clips are automatically trimmed; adjust the start and end if needed. Edited clips export as WebM in supported browsers.</p>
+              <label className="create-post__tool-select">Filter
+                <select value={videoEdits.filter} onChange={(event) => setVideoEdits((current) => ({ ...current, filter: event.target.value }))}>
+                  {builtInFilters.map((filter) => <option key={filter.value} value={filter.value}>{filter.label}</option>)}
+                </select>
+              </label>
+              <p className="create-post__tool-note">Posts and Pills are limited to 1:00. Longer clips are automatically trimmed; adjust the start and end if needed. Edited clips export as WebM in supported browsers.</p>
             </div>
           )}
 

@@ -234,7 +234,7 @@ export default function Reels() {
         setReels(videoPosts);
       })
       .catch((requestError) => {
-        setError(requestError.response?.data?.message || 'Could not load reels.');
+        setError(requestError.response?.data?.message || 'Could not load Pills.');
       })
       .finally(() => setLoading(false));
   }, []);
@@ -242,10 +242,10 @@ export default function Reels() {
   return (
     <div className="reels-page">
       <Sidebar />
-      <main aria-label="Reels" className="reels-page__main">
-        {loading && <p className="reels-page__state">Loading reels...</p>}
+      <main aria-label="Pills" className="reels-page__main">
+        {loading && <p className="reels-page__state">Loading Pills...</p>}
         {!loading && error && <p role="alert" className="reels-page__state reels-page__state--error">{error}</p>}
-        {!loading && !error && reels.length === 0 && <p className="reels-page__state">No video reels yet.</p>}
+        {!loading && !error && reels.length === 0 && <p className="reels-page__state">No video Pills yet.</p>}
         {!loading && !error && reels.map((reel) => <section key={reel._id || reel.id} className="reels-page__section"><ReelItem reel={reel} /></section>)}
       </main>
       <BottomNav />

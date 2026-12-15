@@ -155,12 +155,13 @@ export const toggleLikeStory = async (req, res) => {
   try {
     const { story } = req;
     const userId = req.user._id.toString();
-    const liked = story.likes.some((id) => id.toString() === userId);
+    const likes = story.likes || [];
+    const liked = likes.some((id) => id.toString() === userId);
 
     if (liked) {
-      story.likes = story.likes.filter((id) => id.toString() !== userId);
+      story.likes = likes.filter((id) => id.toString() !== userId);
     } else {
-      story.likes.push(req.user._id);
+      story.likes = [...likes, req.user._id];
     }
 
     await story.save();

@@ -21,6 +21,63 @@ const canvasToBlob = (canvas, type, quality) => new Promise((resolve, reject) =>
   }, type, quality);
 });
 
+export const readVideoDuration = (video) => new Promise((resolve) => {
+  const originalTime = video.currentTime;
+  const getDuration = () => {
+    if (Number.isFinite(video.duration) && video.duration > 0) return video.duration;
+    if (video.seekable.length) {
+      const end = video.seekable.end(video.seekable.length - 1);
+      if (Number.isFinite(end) && end > 0) return end;
+    }
+    return null;
+  };
+  const knownDuration = getDuration();
+  if (knownDuration) {
+    resolve(knownDuration);
+    return;
+  }
+
+  const cleanup = () => {
+    clearTimeout(timeout);
+    video.removeEventListener('durationchange', finish);
+    video.removeEventListener('seeked', finish);
+    video.removeEventListener('timeupdate', finish);
+  };
+  const complete = (duration) => {
+    cleanup();
+    if (video.currentTime !== originalTime) {
+      try {
+        video.currentTime = originalTime;
+      } catch {
+        // The metadata probe can leave a source at its final seek position.
+      }
+    }
+    resolve(duration);
+  };
+  const finish = (event) => {
+    const duration = getDuration();
+    if (duration) {
+      complete(duration);
+    } else if (
+      event.type === 'seeked' &&
+      Number.isFinite(video.currentTime) &&
+      video.currentTime > 0 &&
+      video.currentTime < Number.MAX_SAFE_INTEGER
+    ) {
+      complete(video.currentTime);
+    }
+  };
+  const timeout = setTimeout(() => complete(getDuration()), 3000);
+  video.addEventListener('durationchange', finish);
+  video.addEventListener('seeked', finish);
+  video.addEventListener('timeupdate', finish);
+  try {
+    video.currentTime = 1e101;
+  } catch {
+    complete(getDuration());
+  }
+});
+
 export const processImageFile = async (file, options) => {
   const sourceUrl = URL.createObjectURL(file);
   try {
@@ -99,8 +156,10 @@ export const processVideoFile = async (file, options) => {
       video.onerror = () => reject(new Error('Could not read the selected video.'));
     });
 
-    const start = Math.max(0, Math.min(options.trimStart, video.duration, 59.5));
-    const end = Math.max(start, Math.min(options.trimEnd, video.duration, 60));
+    const duration = await readVideoDuration(video);
+    if (!duration) throw new Error('Could not read the selected video duration. Choose another video.');
+    const start = Math.max(0, Math.min(options.trimStart, duration, 59.5));
+    const end = Math.max(start, Math.min(options.trimEnd, duration, 60));
     if (end - start < 0.5) throw new Error('Choose a video clip at least half a second long.');
 
     const videoWidth = video.videoWidth || 720;
@@ -133,7 +192,7 @@ export const processVideoFile = async (file, options) => {
       throw new Error('This browser cannot export edited video. Upload the original clip instead.');
     }
 
-    if (start > 0) {
+    if (Math.abs(video.currentTime - start) > 0.05) {
       await new Promise((resolve, reject) => {
         video.onseeked = resolve;
         video.onerror = () => reject(new Error('Could not seek to the selected clip start.'));
@@ -160,6 +219,7 @@ export const processVideoFile = async (file, options) => {
         let cropHeight = video.videoHeight;
         if (sourceRatio > ratio) cropWidth = cropHeight * ratio;
         else cropHeight = cropWidth / ratio;
+        context.filter = options.filter || 'none';
         context.drawImage(
           video,
           (video.videoWidth - cropWidth) / 2,

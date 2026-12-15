@@ -32,7 +32,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
         <Route path="/explore" element={<ProtectedRoute><Explore /></ProtectedRoute>} />
-        <Route path="/reels" element={<ProtectedRoute><Reels /></ProtectedRoute>} />
+        <Route path="/pills" element={<ProtectedRoute><Reels /></ProtectedRoute>} />
+        <Route path="/reels" element={<Navigate to="/pills" replace />} />
         <Route path="/messages" element={<ProtectedRoute><DirectChat /></ProtectedRoute>} />
         <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />

@@ -122,7 +122,13 @@ export default function Admin() {
       await callback();
       await loadDashboard();
     } catch (requestError) {
-      setError(requestError.response?.data?.message || 'The moderation action failed.');
+      const message = requestError.response?.data?.message || (
+        requestError.request
+          ? 'Cannot reach the backend. Start or restart the server on port 5000.'
+          : requestError.message || 'The moderation action failed.'
+      );
+      console.error('Admin moderation request failed:', requestError.response?.data || requestError.message);
+      setError(message);
     } finally {
       setWorkingId('');
     }

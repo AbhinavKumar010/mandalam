@@ -17,6 +17,12 @@ const userSchema = new mongoose.Schema(
     favoriteUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     mutedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     savedPosts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Post' }],
+    contentInterests: {
+      type: Map,
+      of: Number,
+      default: () => new Map(),
+      select: false,
+    },
     isSuspended: { type: Boolean, default: false },
     isDeactivated: { type: Boolean, default: false },
     termsAcceptedAt: { type: Date },

@@ -262,21 +262,29 @@ export const updateUserStatus = async (req, res) => {
       return res.status(400).json({ message: 'Allowlisted admin accounts cannot be moderated here' });
     }
 
-    Object.assign(user, updates);
-    await user.save();
-    if (user.isSuspended || user.isDeactivated) {
+    const updatedUser = await User.findByIdAndUpdate(
+      user._id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).select('_id username isSuspended isDeactivated');
+    if (!updatedUser) return res.status(404).json({ message: 'User not found' });
+
+    if (updatedUser.isSuspended || updatedUser.isDeactivated) {
       const io = req.app.get('io');
-      io?.in(`user:${user._id}`).disconnectSockets(true);
+      io?.in(`user:${updatedUser._id}`).disconnectSockets(true);
     }
     res.status(200).json({
-      _id: user._id,
-      username: user.username,
-      isSuspended: user.isSuspended,
-      isDeactivated: user.isDeactivated,
+      _id: updatedUser._id,
+      username: updatedUser.username,
+      isSuspended: updatedUser.isSuspended,
+      isDeactivated: updatedUser.isDeactivated,
     });
   } catch (error) {
     console.error('Admin account moderation failed:', error);
-    res.status(500).json({ message: 'Could not update account status' });
+    const message = process.env.NODE_ENV === 'production'
+      ? 'Could not update account status'
+      : error.message;
+    res.status(500).json({ message });
   }
 };
 

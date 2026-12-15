@@ -3,6 +3,7 @@ import Post from '../models/Post.js';
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
 import { isValidGiphyUrl } from '../utils/gifUrl.js';
+import { getContentFeatures, getContentInterestScore } from '../utils/contentInterests.js';
 
 const notifyPostOwner = async (post, actorId, type) => {
   if (post.user.toString() === actorId.toString()) return;
@@ -34,6 +35,20 @@ const hideDeactivatedComments = (posts) => {
     }
   });
   return posts;
+};
+
+const recordContentInterest = async (viewerId, post, weight) => {
+  if (post.user.toString() === viewerId.toString()) return;
+  const increments = Object.fromEntries(
+    getContentFeatures(post).map((feature) => [`contentInterests.${feature}`, weight])
+  );
+  if (!Object.keys(increments).length) return;
+
+  try {
+    await User.updateOne({ _id: viewerId }, { $inc: increments });
+  } catch (error) {
+    console.error('Record content interest failed:', error);
+  }
 };
 
 // Create a post
@@ -118,7 +133,20 @@ export const getFeedPosts = async (req, res) => {
       .populate('user', 'username profilePic')
       .populate('comments.user', 'username profilePic isDeactivated')
       .sort({ createdAt: -1 });
-    res.status(200).json(hideDeactivatedComments(posts));
+    const viewer = await User.findById(req.user._id).select('+contentInterests').lean();
+    const interestProfile = viewer?.contentInterests || {};
+    const rankedPosts = posts
+      .map((post) => ({
+        post,
+        score: new Date(post.createdAt).getTime() +
+          getContentInterestScore(post, interestProfile) * 12 * 60 * 60 * 1000,
+      }))
+      .sort((first, second) =>
+        second.score - first.score ||
+        new Date(second.post.createdAt).getTime() - new Date(first.post.createdAt).getTime()
+      )
+      .map(({ post }) => post);
+    res.status(200).json(hideDeactivatedComments(rankedPosts));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -165,6 +193,7 @@ export const toggleSavePost = async (req, res) => {
       ? savedPosts.filter((id) => id.toString() !== post._id.toString())
       : [...savedPosts, post._id];
     await req.user.save();
+    if (!isSaved) await recordContentInterest(req.user._id, post, 2);
     res.status(200).json({ saved: !isSaved });
   } catch (error) {
     console.error('Save post update failed:', error);
@@ -192,6 +221,7 @@ export const toggleLikePost = async (req, res) => {
     }
     await post.save();
     if (!isLiked) await notifyPostOwner(post, req.user._id, 'like');
+    if (!isLiked) await recordContentInterest(req.user._id, post, 1);
     res.status(200).json(post.likes);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -218,6 +248,7 @@ export const addComment = async (req, res) => {
     post.comments.push(comment);
     await post.save();
     await notifyPostOwner(post, req.user._id, 'comment');
+    await recordContentInterest(req.user._id, post, 2);
 
     const updatedPost = await Post.findById(req.params.id).populate('comments.user', 'username profilePic');
     res.status(201).json(updatedPost.comments);

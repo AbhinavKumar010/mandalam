@@ -1,6 +1,6 @@
 # PinaXOM
 
-PinaXOM is a photo-sharing app with profile-picture uploads, image and video posts, editable post and reel captions, 24-hour stories with editing, deletion, follower-specific visibility, comments, pause and zoom controls, likes, saved posts, sharing, reporting, and real-time direct messages with image and voice messages, message deletion, reporting, and account blocking. The web app can be installed from supported browsers.
+PinaXOM is a photo-sharing app with profile-picture uploads, image and video posts, editable post and reel captions, 24-hour stories with editing, deletion, follower-specific visibility, comments, likes, saved posts, sharing, reporting, and a personalized feed that boosts recent posts matching interests inferred from likes, saves, and comments. Direct messages support real-time text, image and voice messages, message deletion, reporting, and account blocking. The web app can be installed from supported browsers.
 
 ## Requirements
 
@@ -27,7 +27,7 @@ Signed-in users can submit product-promotion inquiries from their profile menu o
 
 ### Follows
 
-Following creators is free. Public profiles can be followed immediately; private profiles require the creator to accept a follow request from Notifications. Stories expire after 24 hours. Story backgrounds can use one of the app's original synthesized music loops; viewers tap the music control to play it. Video posts and Reels are limited to one minute, and longer uploads are trimmed to the selected one-minute segment.
+Following creators is free. Public profiles can be followed immediately; private profiles require the creator to accept a follow request from Notifications. Stories expire after 24 hours. Story backgrounds can use one of the app's original synthesized music loops; viewers tap the music control to play it. Video posts and Pills are limited to one minute, and longer uploads are trimmed to the selected one-minute segment.
 
 New registrations must accept the current Terms of Service. The included terms are a project starter and should receive qualified legal review before public launch.
 

@@ -26,7 +26,7 @@ export default function BottomNav({ onOpenCreateModal }) {
         <Search size={24} />
       </Link>
 
-      <Link to="/reels" aria-label="Reels" className={`bottom-nav__link ${location.pathname === '/reels' ? 'bottom-nav__link--active' : ''}`}>
+      <Link to="/pills" aria-label="Pills" className={`bottom-nav__link ${location.pathname === '/pills' ? 'bottom-nav__link--active' : ''}`}>
         <Film size={24} />
       </Link>
 

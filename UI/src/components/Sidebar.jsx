@@ -18,7 +18,7 @@ export default function Sidebar({ onOpenCreateModal }) {
   const navItems = [
     { name: 'Home', icon: <Home size={24} />, path: '/' },
     { name: 'Explore', icon: <Compass size={24} />, path: '/explore' },
-    { name: 'Reels', icon: <Film size={24} />, path: '/reels' },
+    { name: 'Pills', icon: <Film size={24} />, path: '/pills' },
     { name: 'Messages', icon: <MessageCircle size={24} />, path: '/messages' },
     { name: 'Notifications', icon: <Bell size={24} />, path: '/notifications' },
     { name: 'Profile', icon: <UserRound size={24} />, path: '/profile' },

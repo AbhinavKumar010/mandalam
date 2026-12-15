@@ -606,13 +606,6 @@ const StoryTray = forwardRef(function StoryTray({ onStoriesChange, showTray = tr
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={openStoryEditor}
-                >
-                  <Pencil size={16} /> Edit story
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
                   onClick={() => {
                     setStoryActionsOpen(false);
                     setAudienceStory(activeStory);
