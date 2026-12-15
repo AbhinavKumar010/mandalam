@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /explore
+Disallow: /messages
+Disallow: /notifications
+Disallow: /pills
+Disallow: /profile
+Disallow: /promote
+Disallow: /reels
+Disallow: /settings
+Disallow: /users/
+
+Sitemap: https://pinaxom.vercel.app/sitemap.xml

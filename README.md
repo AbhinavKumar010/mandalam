@@ -36,4 +36,8 @@ New registrations must accept the current Terms of Service. The included terms a
 Open `http://<computer-LAN-IP>:5173` on the other device while both devices are on the same network. Keep the backend and Vite running, and allow ports `5000` and `5173` through the computer's firewall. Development API and Socket.IO requests use the same hostname as the web app. If `UI/.env` sets `VITE_API_URL`, set it to `http://<computer-LAN-IP>:5000/api` for LAN testing.
 
 For production, configure a strong `JWT_SECRET`, `MONGO_URI`, and the Cloudinary credentials in `backend/.env`. Set `VITE_API_URL` to the deployed API's `/api` URL before building the frontend.
+
+### Search engine visibility
+
+The public landing page is available at `/`; authenticated app areas are excluded from crawling. After deploying to `https://pinaxom.vercel.app`, add that URL as a property in Google Search Console, complete Google's ownership verification, and submit `https://pinaxom.vercel.app/sitemap.xml`. Search engines control when pages are indexed and which descriptions appear in results.
 "# mandalam"

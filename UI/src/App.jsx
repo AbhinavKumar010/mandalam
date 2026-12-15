@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
+import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Explore from './pages/Explore';
@@ -25,12 +26,16 @@ const PublicRoute = ({ children }) => {
   return token ? <Navigate to="/" replace /> : children;
 };
 
+const HomeRoute = () => (
+  localStorage.getItem('token') ? <Home /> : <Landing />
+);
+
 export default function App() {
   return (
     <Router>
       <InstallAppButton />
       <Routes>
-        <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+        <Route path="/" element={<HomeRoute />} />
         <Route path="/explore" element={<ProtectedRoute><Explore /></ProtectedRoute>} />
         <Route path="/pills" element={<ProtectedRoute><Reels /></ProtectedRoute>} />
         <Route path="/reels" element={<Navigate to="/pills" replace />} />

@@ -5,14 +5,63 @@
     <link rel="icon" type="image/png" href="/pwa-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#244c3c" />
+    <meta name="theme-color" content="#6554e8" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="PinaXOM" />
-    <title>PinaXOM</title>
+    <meta
+      name="description"
+      content="PinaXOM is a social community for sharing photos, short videos, 24-hour stories, and conversations with your people."
+    />
+    <meta name="author" content="Michael Abhinav" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://pinaxom.vercel.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PinaXOM" />
+    <meta property="og:url" content="https://pinaxom.vercel.app/" />
+    <meta property="og:title" content="PinaXOM — Share moments, stay close" />
+    <meta
+      property="og:description"
+      content="Share photos, short videos, everyday stories, and conversations with your people."
+    />
+    <meta property="og:image" content="https://pinaxom.vercel.app/pwa-icon.png" />
+    <meta property="og:image:alt" content="PinaXOM app icon" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="PinaXOM — Share moments, stay close" />
+    <meta
+      name="twitter:description"
+      content="Share photos, short videos, everyday stories, and conversations with your people."
+    />
+    <meta name="twitter:image" content="https://pinaxom.vercel.app/pwa-icon.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "PinaXOM",
+        "applicationCategory": "SocialNetworkingApplication",
+        "operatingSystem": "Web",
+        "url": "https://pinaxom.vercel.app/",
+        "description": "A social community for sharing photos, short videos, 24-hour stories, and conversations.",
+        "creator": {
+          "@type": "Person",
+          "name": "Michael Abhinav"
+        }
+      }
+    </script>
+    <title>PinaXOM — Share moments, stay close</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main>
+        <h1>PinaXOM — Share moments, stay close</h1>
+        <p>
+          PinaXOM is a social community for sharing photos, short videos,
+          24-hour stories, and conversations with your people.
+        </p>
+        <p><a href="/register">Create a PinaXOM account</a> or <a href="/login">log in</a>.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
